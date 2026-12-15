@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A round, fuzzy Ember critter. Kept inside the 66dp safe zone of the 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- shadow -->
+    <path android:fillColor="#2A5A7A" android:fillAlpha="0.18"
+        android:pathData="M34,76 a20,5 0 1,0 40,0 a20,5 0 1,0 -40,0z" />
+    <!-- body -->
+    <path android:fillColor="#D4442A"
+        android:pathData="M30,54 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0z" />
+    <path android:fillColor="#FF6B4A"
+        android:pathData="M31,52 a23,22 0 1,0 46,0 a23,22 0 1,0 -46,0z" />
+    <!-- cheek shine -->
+    <path android:fillColor="#FFB39E"
+        android:pathData="M38,42 a6,4 0 1,0 12,0 a6,4 0 1,0 -12,0z" />
+    <!-- eyes -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M42,54 a5,6 0 1,0 10,0 a5,6 0 1,0 -10,0z M56,54 a5,6 0 1,0 10,0 a5,6 0 1,0 -10,0z" />
+    <path android:fillColor="#0F2A44"
+        android:pathData="M45,55 a2.6,3.2 0 1,0 5.2,0 a2.6,3.2 0 1,0 -5.2,0z M59,55 a2.6,3.2 0 1,0 5.2,0 a2.6,3.2 0 1,0 -5.2,0z" />
+    <!-- smile -->
+    <path android:strokeColor="#0F2A44" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M50,64 q4,3 8,0" />
+</vector>

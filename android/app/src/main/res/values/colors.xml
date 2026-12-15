@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Match the page's --bg colour so the system bars blend in. -->
+    <color name="bg">#CFEEFA</color>
+    <color name="icon_bg">#CFEEFA</color>
+</resources>

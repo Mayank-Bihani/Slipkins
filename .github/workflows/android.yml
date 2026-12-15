@@ -1,0 +1,58 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the game and copy it into the app
+        run: node scripts/build-android-web.js
+
+      - name: Check the committed app assets are up to date
+        run: git diff --exit-code -- android/app/src/main/assets
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk slipkins-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slipkins-debug-apk
+          path: slipkins-debug.apk
+
+      # Keep one "Latest debug build" release with the newest APK attached,
+      # so it can be downloaded straight from the repo's Releases page on a phone.
+      - name: Update the latest debug release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete debug-latest --yes --cleanup-tag || true
+          gh release create debug-latest slipkins-debug.apk \
+            --title "Latest debug build" \
+            --notes "Debug APK built from ${GITHUB_SHA::7}. For testing only: install by sideloading." \
+            --prerelease --target "$GITHUB_SHA"

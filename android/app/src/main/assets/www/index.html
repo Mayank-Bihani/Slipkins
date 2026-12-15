@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Slipkins</title>
+<meta name="claude:search" content="Slipkins is a casual sliding puzzle game for phones and desktop. Swipe to send round, fuzzy critters gliding across a frozen lake until something stops them, and land each one on the nest of its own colour. Holes, snowdrifts and berry dye join the puzzles across nineteen levels with stars, undo and level select. It plays like an ice-slide or tilt-maze puzzle.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#cfeefa,#0b1c2e);--bg2:light-dark(#eaf8ff,#12304a);
+--ink:light-dark(#0f2a44,#eaf6ff);--ink2:light-dark(#3d5d7a,#9fc2dd);
+--card:light-dark(#ffffff,#163650);--btn:light-dark(#0f2a44,#eaf6ff);--btnink:light-dark(#ffffff,#0b1c2e);
+--soft:light-dark(#e3f4fc,#1d4466);--accent:#ff6b4a;
+--ice1:light-dark(#f4fcff,#1f4f73);--ice2:light-dark(#c4e8f7,#163b59);--grid:light-dark(rgba(80,150,190,.16),rgba(170,220,255,.09));
+--bank:light-dark(#ffffff,#dbeaf5);--bankshade:light-dark(#9fcbe2,#6d93b0);
+--rock:light-dark(#7f8fa0,#6b7d90);--rock2:light-dark(#5b6b7d,#4a5a6c);
+--water:light-dark(#1d6b9a,#06263f);--water2:light-dark(#0c4670,#020f1c);
+--drift:light-dark(#ffffff,#e6f1fa);--drift2:light-dark(#cde6f3,#9db9cf);
+--shadow:light-dark(rgba(20,70,110,.18),rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,ui-rounded,system-ui,sans-serif;font-weight:600;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;position:fixed;inset:0}
+h1,h2,b.t,.big{font-family:Fredoka,ui-rounded,system-ui,sans-serif}
+button{font:inherit;font-weight:800;border:0;cursor:pointer;color:inherit;background:none;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+[hidden]{display:none!important}
+.pill{min-height:48px;padding:0 26px;border-radius:999px;background:var(--btn);color:var(--btnink);font-size:18px;box-shadow:0 4px 0 var(--shadow);transition:transform .12s}
+.pill:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+.pill.alt{background:var(--card);color:var(--ink)}
+.ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--card);box-shadow:0 3px 0 var(--shadow)}
+.ico:active{transform:translateY(2px);box-shadow:0 1px 0 var(--shadow)}
+.ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+/* title */
+#title canvas{position:absolute;inset:0;width:100%;height:100%}
+.tcard{position:relative;margin:max(9vh,48px) auto auto;text-align:center;display:grid;gap:12px;justify-items:center;padding:0 20px}
+#title h1{font-size:clamp(56px,16vw,92px);line-height:1;margin:0;font-weight:700;color:light-dark(#0f2a44,#fff);text-shadow:0 4px 0 light-dark(#fff,#2b6f99);letter-spacing:.5px}
+#title p{margin:0 0 6px;font-size:17px;color:light-dark(#0f2a44,#eaf6ff);max-width:30ch}
+.trow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#title .pill{background:#ff6b4a;color:#fff;box-shadow:0 4px 0 #c2401f}#title .pill.alt{background:light-dark(#fff,#163650);color:light-dark(#0f2a44,#fff);box-shadow:0 4px 0 light-dark(rgba(15,42,68,.25),rgba(0,0,0,.4))}
+/* header bars */
+.bar{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.bar .mid{flex:1;text-align:center;line-height:1.15}
+.bar .mid b{display:block;font-size:21px;font-weight:600}
+.bar .mid span{font-size:14px;color:var(--ink2)}
+/* select */
+#select{background:linear-gradient(var(--bg2),var(--bg))}
+#grid{flex:1;overflow-y:auto;padding:8px 16px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:12px;align-content:start;max-width:560px;width:100%;margin:0 auto}
+.lvb{aspect-ratio:1;border-radius:20px;background:var(--card);box-shadow:0 4px 0 var(--shadow);display:grid;place-items:center;align-content:center;gap:2px;position:relative}
+.lvb .big{font-size:28px;font-weight:600;line-height:1}
+.lvb .st{display:flex;gap:1px}
+.lvb .st svg{width:15px;height:15px}
+.lvb.lock{opacity:.5;box-shadow:none;background:var(--soft)}
+.lvb.next{outline:3px solid var(--accent);outline-offset:-3px}
+.lvb:active:not(.lock){transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+.sel-note{text-align:center;color:var(--ink2);font-size:15px;margin:0 0 4px}
+/* game */
+#game{background:radial-gradient(120% 70% at 50% 0%,var(--bg2),var(--bg))}
+#stage{flex:1;position:relative;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tip{min-height:44px;margin:0 20px;text-align:center;color:var(--ink2);font-size:16px;line-height:1.35;display:grid;place-items:center}
+.foot{display:flex;align-items:center;gap:12px;padding:8px 16px 14px;justify-content:space-between}
+.foot .ico{width:auto;padding:0 16px;gap:6px;display:flex;font-size:16px}
+#moves{text-align:center;line-height:1.1}
+#moves b{font-family:Fredoka,ui-rounded,sans-serif;font-size:26px;font-weight:600;display:block}
+#moves span{font-size:13px;color:var(--ink2)}
+/* overlay */
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,30,50,.38);padding:20px;animation:fade .25s ease-out}
+.panel{background:var(--card);border-radius:28px;padding:26px 22px 22px;width:min(340px,100%);text-align:center;box-shadow:0 18px 50px rgba(0,20,40,.35);animation:rise .38s cubic-bezier(.2,1.4,.4,1)}
+.panel h2{margin:0;font-size:34px;font-weight:600;line-height:1.05}
+.panel p{margin:8px 0 18px;color:var(--ink2)}
+.panel .trow{flex-direction:column;align-items:stretch}
+.stars{display:flex;justify-content:center;gap:6px;margin:14px 0 2px}
+.stars svg{width:56px;height:56px;transform:scale(0)}
+.stars svg.on{animation:pop .45s cubic-bezier(.2,1.6,.4,1) forwards}
+.stars svg.off{animation:pop .3s ease-out forwards}
+@keyframes pop{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
+@keyframes rise{from{transform:translateY(40px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section id="title" class="screen">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="tcard">
+    <h1>Slipkins</h1>
+    <p>Swipe to slide the little ones home across the ice.</p>
+    <div class="trow"><button class="pill" id="play">Play</button><button class="pill alt" id="toSel">Levels</button></div>
+  </div>
+</section>
+
+<section id="select" class="screen" hidden>
+  <div class="bar">
+    <button class="ico" id="selBack" aria-label="Back to title"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="mid"><b>Levels</b><span id="selSum"></span></div>
+    <button class="ico sndBtn" aria-label="Sound on"></button>
+  </div>
+  <div id="grid"></div>
+</section>
+
+<section id="game" class="screen" hidden>
+  <div class="bar">
+    <button class="ico" id="gMenu" aria-label="Level select"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></button>
+    <div class="mid"><b id="lName"></b><span id="lNum"></span></div>
+    <button class="ico sndBtn" aria-label="Sound on"></button>
+  </div>
+  <div id="stage"><canvas id="cv" aria-label="Puzzle board. Swipe or use arrow keys to slide."></canvas></div>
+  <div id="tip"></div>
+  <div class="foot">
+    <button class="ico" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Undo</button>
+    <div id="moves"><b id="mv">0</b><span id="par"></span></div>
+    <button class="ico" id="reset" aria-label="Restart level"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Restart</button>
+  </div>
+  <div id="ov" class="ov" hidden><div class="panel" id="panel"></div></div>
+</section>
+
+<script>
+// Slipkins core rules: pure functions shared by the game page and the solver.
+// Tiles: '#' rock, '.' ice, 'o' hole (fall = fail), 'm' snowdrift (stops a slider),
+// '1','2','3' nests for colour 0,1,2, 'X','Y','Z' berry dye that recolours to 0,1,2.
+var DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+var NEST = '123', DYE = 'XYZ';
+
+function slide(g, cr, d) {
+  var W = g[0].length, H = g.length, dx = DIRS[d][0], dy = DIRS[d][1];
+  var order = cr.map(function (_, i) { return i; }).sort(function (a, b) {
+    return (cr[b][0] * dx + cr[b][1] * dy) - (cr[a][0] * dx + cr[a][1] * dy);
+  });
+  var occ = {}, out = cr.map(function (o) { return o.slice(); }), paths = [], fell = [], moved = false;
+  for (var k = 0; k < order.length; k++) {
+    var i = order[k], x = out[i][0], y = out[i][1], c = out[i][2];
+    var p = [[x, y, c]], f = false;
+    while (true) {
+      var nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
+      var t = g[ny][nx];
+      if (t === '#' || occ[nx + ',' + ny]) break;
+      x = nx; y = ny;
+      if (t === 'o') { f = true; p.push([x, y, c]); break; }
+      var di = DYE.indexOf(t); if (di >= 0) c = di;
+      p.push([x, y, c]);
+      if (t === 'm') break;
+    }
+    if (p.length > 1) moved = true;
+    out[i] = [x, y, c];
+    paths[i] = p;
+    if (f) fell.push(i); else occ[x + ',' + y] = 1;
+  }
+  return { cr: out, paths: paths, fell: fell, moved: moved };
+}
+
+function won(g, cr) {
+  var need = 0, ok = 0;
+  for (var y = 0; y < g.length; y++) for (var x = 0; x < g[0].length; x++) {
+    var n = NEST.indexOf(g[y][x]); if (n < 0) continue; need++;
+    for (var i = 0; i < cr.length; i++) if (cr[i][0] === x && cr[i][1] === y && cr[i][2] === n) { ok++; break; }
+  }
+  return need > 0 && ok === need;
+}
+
+function key(cr) { return cr.map(function (o) { return o.join(':'); }).sort().join('|'); }
+
+// Breadth-first search for the shortest solution. Returns {len, sol, states, dead}.
+function solve(g, cr0, cap) {
+  cap = cap || 400000;
+  var start = key(cr0), seen = {}, q = [cr0], prev = {}, depth = {}, adj = {};
+  seen[start] = 1; depth[start] = 0;
+  var head = 0, goal = null, n = 1, winners = [];
+  while (head < q.length && n < cap) {
+    var cr = q[head++], ks = key(cr);
+    if (won(g, cr)) { winners.push(ks); if (!goal) goal = ks; continue; }
+    adj[ks] = [];
+    for (var d in DIRS) {
+      var r = slide(g, cr, d);
+      if (!r.moved || r.fell.length) continue;
+      var kn = key(r.cr); adj[ks].push(kn);
+      if (seen[kn]) continue;
+      seen[kn] = 1; depth[kn] = depth[ks] + 1; prev[kn] = [ks, d]; q.push(r.cr); n++;
+    }
+  }
+  if (!goal) return { len: -1, states: n };
+  var sol = [], k2 = goal; while (prev[k2]) { sol.unshift(prev[k2][1]); k2 = prev[k2][0]; }
+  // dead states: reachable states that cannot reach any win (reverse BFS)
+  var radj = {}; for (var a in adj) adj[a].forEach(function (b) { (radj[b] = radj[b] || []).push(a); });
+  var good = {}, st = winners.slice(); winners.forEach(function (w) { good[w] = 1; });
+  while (st.length) { var w = st.pop(); (radj[w] || []).forEach(function (a) { if (!good[a]) { good[a] = 1; st.push(a); } }); }
+  var dead = 0; for (var s in seen) if (!good[s]) dead++;
+  return { len: sol.length, sol: sol.join(''), states: n, dead: dead };
+}
+
+
+</script>
+<script>
+{
+const LEVELS = [{"n":"First glide","tip":"Swipe up. A Slipkin glides until something stops it.","g":["..1..",".....",".....",".....","....."],"cr":[[2,4,0]],"par":1,"demo":"U"},{"n":"Stepping stone","tip":"Rocks stop a glide. Bump into them to land on the nest.","g":[".....",".#...",".1...",".....",".....","#...."],"cr":[[4,5,0]],"par":2,"demo":"L"},{"n":"Corner pocket","tip":"The edge of the pond stops a glide too.","g":[".#...","....1",".....",".....","#....","....."],"cr":[[4,4,0]],"par":3},{"n":"Long way round","tip":"","g":["...#..","......","......","......","1....#","....#.","......"],"cr":[[1,3,0]],"par":5},{"n":"Buddy system","tip":"Every Slipkin slides at once, so one can stop another.","g":[".1.1..",".....#","......","......","......","..#...","#....."],"cr":[[3,4,0],[2,0,0]],"par":5},{"n":"Colour coded","tip":"Each Slipkin wants the nest that matches its colour.","g":["21....","..#...","......","......","......","#....#","......"],"cr":[[2,6,0],[1,5,1]],"par":6},{"n":"Tangle","tip":"","g":["..1...","#.....","...#..","...2#.",".....#","......","......","..#..."],"cr":[[0,4,0],[1,2,1]],"par":8},{"n":"Thin ice","tip":"Holes in the ice are a cold splash. Never glide over one.","g":["#..#..","......",".....1",".#....","......","......",".....o"],"cr":[[5,3,0]],"par":5},{"n":"Cracked pond","tip":"","g":["..o..1","....#2","..#...","#...o.","......","......","#....."],"cr":[[3,1,0],[4,6,1]],"par":6},{"n":"Tiptoe","tip":"","g":[".#....","......","......","......",".....o","....o.","..#...",".1...2"],"cr":[[4,7,0],[1,6,1]],"par":10},{"n":"Snowdrift","tip":"A snowdrift catches a Slipkin and stops it on the spot.","g":["..#1..","...#..","......","......",".....#","...m..","......"],"cr":[[0,5,0]],"par":5},{"n":"Soft landing","tip":"","g":["2.....","##m..o","......","......","......",".....#","....m.","....1."],"cr":[[0,2,0],[2,7,1]],"par":8},{"n":"Whiteout","tip":"","g":["..o..21",".......",".#.....","......#","....#..","om..m..",".......","......#"],"cr":[[4,7,0],[1,3,1]],"par":9},{"n":"Berry stain","tip":"Gliding over berries dyes a Slipkin that colour.","g":[".Y....",".....#","......","......","#.....","......","2...#."],"cr":[[5,4,0]],"par":4},{"n":"Swap shop","tip":"","g":[".....1",".#...#","....X.","......",".....#","...Y..","......","2....."],"cr":[[4,0,1],[5,7,0]],"par":6},{"n":"Sun dip","tip":"","g":["2......","3....o#",".#.....",".......","...Z...","#......","...#...","..m.#.."],"cr":[[3,7,0],[5,7,1]],"par":9},{"n":"Party of three","tip":"Three Slipkins now. Same rules, more to juggle.","g":[".....3",".....1","....#.","...#.2",".....#","......","......","..#..."],"cr":[[3,4,0],[2,1,1],[1,2,2]],"par":7},{"n":"Crowded rink","tip":"","g":["....2.",".....o","...mm.","......",".....#",".#.o.1",".....3","..#..."],"cr":[[0,3,0],[1,2,1],[4,4,2]],"par":10},{"n":"Last light","tip":"The final pond. Think before every glide.","g":["1...m.","..#...","#.....",".Z....","......",".....o","......","23...."],"cr":[[3,2,0],[5,1,1],[1,4,1]],"par":9}];
+const COL = [
+  { b: '#ff6b4a', d: '#d4442a', l: '#ffb39e', name: 'Ember' },
+  { b: '#8d5cf0', d: '#6236c4', l: '#c9b2ff', name: 'Plum' },
+  { b: '#ffc22b', d: '#df9600', l: '#ffe7a3', name: 'Sunny' }
+];
+const $ = s => document.querySelector(s);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- save ---------- */
+const KEY = 'slipkins.v1';
+let save = { stars: {}, mute: false };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.stars) save = Object.assign(save, s); } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const solvedCount = () => Object.keys(save.stars).length;
+const unlocked = i => i === 0 || save.stars[i - 1] != null || save.stars[i] != null;
+const firstOpen = () => { for (let i = 0; i < LEVELS.length; i++) if (save.stars[i] == null) return i; return LEVELS.length - 1; };
+
+/* ---------- sound ---------- */
+let AC = null, master = null;
+function audio() {
+  if (AC) { if (AC.state !== 'running' && AC.state !== 'closed') AC.resume().catch(() => {}); return AC.state === 'closed' ? null : AC; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .5; master.connect(AC.destination); } catch (e) { AC = null; }
+  return AC;
+}
+function tone(f, dur, type, vol, f2, delay) { try { tone_(f, dur, type, vol, f2, delay); } catch (e) {} }
+function tone_(f, dur, type, vol, f2, delay) {
+  if (save.mute || !audio()) return;
+  const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .3, t + .012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
+}
+let noiseBuf = null;
+function noise(dur, f1, f2, vol, q, delay) { try { noise_(dur, f1, f2, vol, q, delay); } catch (e) {} }
+function noise_(dur, f1, f2, vol, q, delay) {
+  if (save.mute || !audio()) return;
+  if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = AC.currentTime + (delay || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = q || 1.2; f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .3, t + dur * .25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + .05);
+}
+const SFX = {
+  glide: () => noise(.28, 900, 2600, .16, .8),
+  bump: n => { tone(170 + n * 18, .14, 'sine', .35, 70); noise(.06, 1800, 600, .08, 2); },
+  drift: () => { noise(.22, 700, 220, .32, .7); tone(110, .12, 'sine', .15, 60); },
+  dye: () => { tone(320, .16, 'sine', .22, 880); tone(520, .1, 'triangle', .1, 1200, .06); },
+  nest: c => { const b = [523.25, 587.33, 659.25][c]; tone(b, .5, 'triangle', .22); tone(b * 1.5, .6, 'sine', .14, null, .08); },
+  fall: () => { tone(620, .55, 'sine', .3, 110); noise(.5, 1400, 300, .35, .6, .18); },
+  win: () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => { tone(f, .45, 'triangle', .2, null, i * .09); tone(f * 2, .3, 'sine', .05, null, i * .09); }),
+  star: i => tone([880, 1046.5, 1318.5][i], .35, 'triangle', .2),
+  tap: () => tone(660, .07, 'sine', .12, 520),
+  undo: () => tone(440, .1, 'sine', .14, 300)
+};
+const SND_ON = '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
+function paintSnd() { document.querySelectorAll('.sndBtn').forEach(b => { b.innerHTML = save.mute ? SND_OFF : SND_ON; b.setAttribute('aria-label', save.mute ? 'Sound off, tap to turn on' : 'Sound on, tap to mute'); }); }
+document.querySelectorAll('.sndBtn').forEach(b => b.addEventListener('click', () => { save.mute = !save.mute; persist(); paintSnd(); if (!save.mute) SFX.tap(); }));
+paintSnd();
+
+/* ---------- theme colours for canvas ---------- */
+let P = {}, sceneDirty = true;
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement), probe = document.createElement('i');
+  document.body.appendChild(probe);
+  ['ice1', 'ice2', 'grid', 'bank', 'bankshade', 'rock', 'rock2', 'water', 'water2', 'drift', 'drift2', 'shadow', 'ink', 'ink2', 'bg', 'bg2'].forEach(k => { probe.style.color = cs.getPropertyValue('--' + k).trim(); P[k] = getComputedStyle(probe).color; });
+  probe.remove();
+  P.dark = /^rgb\((\d+)/.exec(P.bg) && +/^rgb\((\d+)/.exec(P.bg)[1] < 80;
+}
+readTheme();
+new MutationObserver(() => { readTheme(); sceneDirty = true; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readTheme(); sceneDirty = true; });
+
+/* ---------- screens ---------- */
+let screen = 'title';
+function show(id) { ['title', 'select', 'game'].forEach(s => $('#' + s).hidden = s !== id); screen = id; if (id === 'select') buildSelect(); if (id === 'game') sizeCanvas(); if (id === 'title') sceneDirty = true; }
+$('#play').addEventListener('click', () => { audio(); SFX.tap(); startLevel(firstOpen()); });
+$('#toSel').addEventListener('click', () => { audio(); SFX.tap(); show('select'); });
+$('#selBack').addEventListener('click', () => { SFX.tap(); show('title'); });
+$('#gMenu').addEventListener('click', () => { SFX.tap(); show('select'); });
+
+const STAR = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : 'off'}"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1L3.2 9.2l6.1-.8z" fill="${on ? '#ffc22b' : 'var(--soft)'}" stroke="${on ? '#df9600' : 'var(--ink2)'}" stroke-width="1.4" stroke-linejoin="round" opacity="${on ? 1 : .55}"/></svg>`;
+const LOCK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+function buildSelect() {
+  const tot = Object.values(save.stars).reduce((a, b) => a + b, 0), nx = firstOpen();
+  $('#selSum').textContent = `${solvedCount()} of ${LEVELS.length} solved · ${tot} of ${LEVELS.length * 3} stars`;
+  $('#grid').innerHTML = LEVELS.map((L, i) => {
+    const u = unlocked(i), s = save.stars[i] || 0;
+    return `<button class="lvb${u ? '' : ' lock'}${u && i === nx && save.stars[i] == null ? ' next' : ''}" data-i="${i}" ${u ? '' : 'disabled'} aria-label="Level ${i + 1}${u ? ', ' + s + ' stars' : ', locked'}">${u ? `<span class="big">${i + 1}</span><span class="st">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span>` : LOCK}</button>`;
+  }).join('');
+  $('#grid').querySelectorAll('.lvb .st svg').forEach(s => s.style.transform = 'scale(1)');
+}
+$('#grid').addEventListener('click', e => { const b = e.target.closest('.lvb'); if (!b || b.disabled) return; audio(); SFX.tap(); startLevel(+b.dataset.i); });
+
+/* ---------- game state ---------- */
+const cv = $('#cv'), cx = cv.getContext('2d');
+let G = null; // current level runtime
+let parts = [], shake = 0, demoT = 0;
+const now = () => performance.now();
+
+function startLevel(i) {
+  const L = LEVELS[i];
+  G = {
+    i, L, g: L.g, W: L.g[0].length, H: L.g.length,
+    cr: L.cr.map(o => o.slice()), hist: [], moves: 0, anim: null, queue: null, done: false, failed: false,
+    look: L.cr.map(() => [0, 1]), squash: L.cr.map(() => null), happy: L.cr.map(() => 0), hop: L.cr.map(() => 0),
+    blink: L.cr.map(() => now() + 1200 + Math.random() * 3000), fallA: null, demo: !!L.demo, t0: now()
+  };
+  parts = []; shake = 0; demoT = now();
+  $('#ov').hidden = true;
+  $('#lName').textContent = L.n;
+  $('#lNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
+  $('#tip').textContent = L.tip || '';
+  updateHud();
+  show('game');
+  markHappy(true);
+}
+function updateHud() {
+  $('#mv').textContent = G.moves;
+  $('#par').textContent = `moves · best ${G.L.par}`;
+  $('#undo').disabled = !G.hist.length; $('#undo').style.opacity = G.hist.length ? 1 : .45;
+}
+function markHappy(silent) {
+  G.cr.forEach((o, k) => {
+    const t = G.g[o[1]][o[0]], on = '123'.indexOf(t) === o[2];
+    if (on && !G.happy[k] && !silent) { SFX.nest(o[2]); burst(o[0], o[1], COL[o[2]].l, 10, 'spark'); }
+    G.happy[k] = on ? (G.happy[k] || now()) : 0;
+  });
+}
+
+function move(d) {
+  if (!G || G.done || G.failed || screen !== 'game' || !$('#ov').hidden) return;
+  if (G.anim) { G.queue = d; return; }
+  const r = slide(G.g, G.cr, d);
+  if (!r.moved) { // nudge feedback
+    G.cr.forEach((o, k) => { G.squash[k] = { t: now(), d, s: .5 }; G.look[k] = DIRS[d]; });
+    tone(140, .08, 'sine', .12, 90);
+    return;
+  }
+  audio(); SFX.glide();
+  G.demo = false;
+  G.hist.push(G.cr.map(o => o.slice()));
+  G.moves++;
+  const t0 = now();
+  const items = r.paths.map((p, k) => ({ k, p, dur: p.length > 1 ? 110 + 62 * (p.length - 1) : 0, seg: 0 }));
+  items.forEach(it => { G.look[it.k] = DIRS[d]; });
+  G.anim = { t0, d, items, r, end: Math.max(...items.map(i => i.dur)) };
+  updateHud();
+}
+
+function finishMove() {
+  const a = G.anim, r = a.r;
+  G.cr = r.cr; G.anim = null;
+  if (r.fell.length) {
+    G.failed = true; G.fallA = { t: now(), ks: r.fell };
+    SFX.fall(); shake = 14;
+    r.fell.forEach(k => { const o = G.cr[k]; burst(o[0], o[1], P.water, 16, 'drop'); burst(o[0], o[1], '#ffffff', 10, 'drop'); });
+    const g0 = G; setTimeout(() => { if (G === g0) showFail(); }, 900);
+    return;
+  }
+  markHappy(false);
+  if (won(G.g, G.cr)) {
+    G.done = true;
+    const st = G.moves <= G.L.par ? 3 : G.moves <= G.L.par + Math.max(2, Math.ceil(G.L.par * .35)) ? 2 : 1;
+    const prev = save.stars[G.i] || 0; save.stars[G.i] = Math.max(prev, st); persist();
+    const g0 = G;
+    setTimeout(() => { if (G !== g0) return; SFX.win(); G.cr.forEach((o, k) => G.hop[k] = now() + k * 90); confetti(); }, 260);
+    setTimeout(() => { if (G === g0 && screen === 'game') showWin(st); }, 1250);
+    return;
+  }
+  if (G.queue) { const q = G.queue; G.queue = null; move(q); }
+}
+
+function undo() {
+  if (!G || !G.hist.length || G.done) return;
+  if (G.anim) { G.anim = null; G.queue = null; }
+  G.cr = G.hist.pop(); G.moves = Math.max(0, G.moves - 1); G.failed = false; G.fallA = null;
+  $('#ov').hidden = true; SFX.undo(); markHappy(true); updateHud();
+}
+function restart() { if (!G) return; SFX.undo(); startLevel(G.i); }
+$('#undo').addEventListener('click', undo);
+$('#reset').addEventListener('click', restart);
+
+function panel(html) { $('#panel').innerHTML = html; $('#ov').hidden = false; }
+function showWin(st) {
+  const last = G.i === LEVELS.length - 1;
+  const msg = st === 3 ? `Perfect. ${G.moves} moves, the best there is.` : `Solved in ${G.moves} moves. It can be done in ${G.L.par}.`;
+  panel(`<h2>${last ? 'Every Slipkin is home' : ['Home safe', 'Snug as can be', 'Nicely done', 'All tucked in'][G.i % 4]}</h2>
+    <div class="stars">${[0, 1, 2].map(k => STAR(k < st)).join('')}</div>
+    <p>${msg}${last ? ' You cleared the whole lake.' : ''}</p>
+    <div class="trow">${last ? '<button class="pill" id="oSel">Level select</button>' : '<button class="pill" id="oNext">Next level</button>'}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+  $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
+  const nx = $('#oNext'); if (nx) { nx.addEventListener('click', () => { SFX.tap(); startLevel(G.i + 1); }); setTimeout(() => nx.focus({ preventScroll: true }), 50); }
+  const sl = $('#oSel'); if (sl) sl.addEventListener('click', () => { SFX.tap(); show('select'); });
+  $('#oAgain').addEventListener('click', restart);
+}
+function showFail() {
+  if (!G.failed) return;
+  const who = G.fallA.ks.map(k => COL[G.L.cr[k][2]].name);
+  panel(`<h2>Splash!</h2><p>${who.length > 1 ? 'Two Slipkins' : 'A Slipkin'} slid into the water. Undo to try that move again.</p>
+    <div class="trow"><button class="pill" id="oUndo">Undo move</button><button class="pill alt" id="oRe">Restart level</button></div>`);
+  $('#oUndo').addEventListener('click', undo); $('#oRe').addEventListener('click', restart);
+  setTimeout(() => $('#oUndo').focus({ preventScroll: true }), 50);
+}
+
+/* ---------- input ---------- */
+let sw = null;
+const stage = $('#stage');
+stage.addEventListener('pointerdown', e => { audio(); sw = { x: e.clientX, y: e.clientY, id: e.pointerId, used: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} });
+stage.addEventListener('pointermove', e => {
+  if (!sw || sw.used || e.pointerId !== sw.id) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (Math.hypot(dx, dy) < 16) return;
+  sw.used = true; move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
+});
+const endSw = e => {
+  if (sw && !sw.used && e && e.clientX != null) { const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.hypot(dx, dy) >= 12) move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U')); }
+  sw = null;
+};
+stage.addEventListener('pointerup', endSw); stage.addEventListener('pointercancel', () => { sw = null; });
+stage.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (screen === 'game') e.preventDefault(); }, { passive: false });
+addEventListener('keydown', e => {
+  if (screen !== 'game') return;
+  const m = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', w: 'U', s: 'D', a: 'L', d: 'R' }[e.key];
+  if (m && $('#ov').hidden) { e.preventDefault(); audio(); move(m); }
+  else if (e.key === 'z' || e.key === 'u' || e.key === 'Backspace') { e.preventDefault(); undo(); }
+  else if (e.key === 'r') restart();
+});
+
+/* ---------- drawing helpers ---------- */
+let geo = { cs: 40, ox: 0, oy: 0, dpr: 1, ok: false };
+function sizeCanvas() {
+  const r = stage.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  if (!G) return;
+  const pad = 16, cs = Math.floor(Math.min((r.width - pad * 2) / (G.W + .7), (r.height - pad) / (G.H + .7)));
+  geo = { cs: Math.max(4, cs), ox: (r.width - Math.max(4, cs) * G.W) / 2, oy: (r.height - Math.max(4, cs) * G.H) / 2, dpr, w: r.width, h: r.height, ok: cs >= 4 && r.width > 40 && r.height > 40 };
+}
+const reSize = () => { sizeCanvas(); sceneDirty = true; };
+new ResizeObserver(reSize).observe(document.body);
+addEventListener('resize', reSize); addEventListener('pageshow', reSize);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { reSize(); last = now(); if (AC && AC.state !== 'running') AC.resume().catch(() => {}); } });
+const cxp = x => geo.ox + (x + .5) * geo.cs, cyp = y => geo.oy + (y + .5) * geo.cs;
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function hash(x, y, s) { const v = Math.sin(x * 127.1 + y * 311.7 + (s || 0) * 74.7) * 43758.5453; return v - Math.floor(v); }
+
+function burst(gx, gy, col, n, type) {
+  if (reduce) n = Math.ceil(n / 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = (type === 'spark' ? 1.4 : 2.2) * (.4 + Math.random());
+    parts.push({ x: cxp(gx), y: cyp(gy), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (type === 'drop' ? 2 : 0), life: 0, max: 500 + Math.random() * 400, r: geo.cs * (type === 'spark' ? .05 : .07) * (.6 + Math.random()), col, type, g: type === 'drop' ? .12 : type === 'puff' ? -.01 : .02 });
+  }
+}
+function puffAt(px, py, dx, dy) {
+  const n = reduce ? 3 : 9;
+  for (let i = 0; i < n; i++) parts.push({ x: px + dx * geo.cs * .35, y: py + dy * geo.cs * .35, vx: -dx * (Math.random() * 1.2) + (Math.random() - .5) * 1.6 * (dy ? 1 : .5), vy: -dy * (Math.random() * 1.2) + (Math.random() - .5) * 1.6 * (dx ? 1 : .5), life: 0, max: 380 + Math.random() * 250, r: geo.cs * (.05 + Math.random() * .06), col: '#ffffff', type: 'puff', g: 0 });
+}
+function confetti() {
+  const n = reduce ? 12 : 60, cols = COL.map(c => c.b).concat(['#ffffff', '#9fe3ff']);
+  for (let i = 0; i < n; i++) parts.push({ x: geo.w / 2 + (Math.random() - .5) * geo.w * .6, y: geo.oy - 10, vx: (Math.random() - .5) * 5, vy: -3 - Math.random() * 6, life: 0, max: 1400 + Math.random() * 900, r: 3 + Math.random() * 4, col: cols[i % cols.length], type: 'flake', g: .16, rot: Math.random() * 6, vr: (Math.random() - .5) * .3 });
+}
+
+function drawBoard(t) {
+  const { cs, ox, oy } = geo, W = G.W, H = G.H, c = cx;
+  // snowbank frame
+  const m = cs * .32;
+  c.fillStyle = P.shadow; rr(c, ox - m, oy - m + cs * .12, W * cs + m * 2, H * cs + m * 2, cs * .42); c.fill();
+  c.fillStyle = P.bankshade; rr(c, ox - m, oy - m + cs * .05, W * cs + m * 2, H * cs + m * 2, cs * .42); c.fill();
+  c.fillStyle = P.bank; rr(c, ox - m, oy - m, W * cs + m * 2, H * cs + m * 2, cs * .42); c.fill();
+  // ice
+  const gr = c.createLinearGradient(ox, oy, ox + W * cs, oy + H * cs); gr.addColorStop(0, P.ice1); gr.addColorStop(1, P.ice2);
+  c.fillStyle = gr; rr(c, ox, oy, W * cs, H * cs, cs * .18); c.fill();
+  c.save(); rr(c, ox, oy, W * cs, H * cs, cs * .18); c.clip();
+  // sheen streaks
+  c.strokeStyle = P.dark ? 'rgba(180,230,255,.07)' : 'rgba(255,255,255,.55)'; c.lineWidth = cs * .09; c.lineCap = 'round';
+  for (let i = -H; i < W + H; i += 3) { c.beginPath(); c.moveTo(ox + (i + .2) * cs, oy + H * cs); c.lineTo(ox + (i + H * .6) * cs, oy); c.stroke(); }
+  // grid
+  c.strokeStyle = P.grid; c.lineWidth = 1;
+  for (let x = 1; x < W; x++) { c.beginPath(); c.moveTo(ox + x * cs, oy); c.lineTo(ox + x * cs, oy + H * cs); c.stroke(); }
+  for (let y = 1; y < H; y++) { c.beginPath(); c.moveTo(ox, oy + y * cs); c.lineTo(ox + W * cs, oy + y * cs); c.stroke(); }
+  c.restore();
+  // tiles
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = G.g[y][x], px = cxp(x), py = cyp(y);
+    if (ch === 'o') drawHole(px, py, t, x, y);
+    else if (ch === 'm') drawDrift(px, py, x, y);
+    else if ('123'.includes(ch)) drawNest(px, py, +ch - 1, t, x, y);
+    else if ('XYZ'.includes(ch)) drawDye(px, py, 'XYZ'.indexOf(ch), x, y);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G.g[y][x] === '#') drawRock(cxp(x), cyp(y), x, y);
+}
+function drawRock(px, py, x, y) {
+  const c = cx, s = geo.cs, j = hash(x, y) * .08;
+  c.fillStyle = P.shadow; c.beginPath(); c.ellipse(px + s * .04, py + s * .3, s * .4, s * .13, 0, 0, 7); c.fill();
+  c.fillStyle = P.rock2; c.beginPath(); c.moveTo(px - s * .42, py + s * .28); c.bezierCurveTo(px - s * .48, py - s * .1, px - s * .22, py - s * (.42 + j), px + s * .05, py - s * .4); c.bezierCurveTo(px + s * .36, py - s * .38, px + s * .5, py - s * .05, px + s * .43, py + s * .28); c.closePath(); c.fill();
+  c.fillStyle = P.rock; c.beginPath(); c.moveTo(px - s * .42, py + s * .2); c.bezierCurveTo(px - s * .46, py - s * .12, px - s * .2, py - s * (.42 + j), px + s * .04, py - s * .4); c.bezierCurveTo(px + s * .2, py - s * .36, px + s * .14, py, px - s * .05, py + s * .1); c.bezierCurveTo(px - s * .2, py + s * .2, px - s * .3, py + s * .22, px - s * .42, py + s * .2); c.fill();
+  // snow cap
+  c.fillStyle = P.drift; c.beginPath(); c.moveTo(px - s * .3, py - s * .2); c.bezierCurveTo(px - s * .2, py - s * .44, px + s * .2, py - s * .46, px + s * .3, py - s * .24); c.bezierCurveTo(px + s * .2, py - s * .16, px + s * .12, py - s * .24, px + s * .02, py - s * .17); c.bezierCurveTo(px - s * .08, py - s * .1, px - s * .2, py - s * .2, px - s * .3, py - s * .2); c.fill();
+}
+function drawHole(px, py, t, x, y) {
+  const c = cx, s = geo.cs;
+  c.save(); c.translate(px, py);
+  c.fillStyle = P.drift; c.beginPath();
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = s * (.43 + hash(x, y, i) * .05); i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r * .9) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r * .9); }
+  c.closePath(); c.fill();
+  const g = c.createRadialGradient(0, -s * .05, s * .05, 0, 0, s * .38); g.addColorStop(0, P.water); g.addColorStop(1, P.water2);
+  c.fillStyle = g; c.beginPath();
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = s * (.34 + hash(x, y, i + 9) * .05); i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r * .88) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r * .88); }
+  c.closePath(); c.fill();
+  const ph = ((t / 1600) + hash(x, y)) % 1;
+  c.strokeStyle = `rgba(200,240,255,${.45 * (1 - ph)})`; c.lineWidth = 1.5;
+  c.beginPath(); c.ellipse(0, 0, s * .08 + s * .22 * ph, (s * .08 + s * .22 * ph) * .7, 0, 0, 7); c.stroke();
+  c.restore();
+}
+function drawDrift(px, py, x, y) {
+  const c = cx, s = geo.cs;
+  c.fillStyle = P.shadow; c.beginPath(); c.ellipse(px, py + s * .24, s * .44, s * .14, 0, 0, 7); c.fill();
+  c.fillStyle = P.drift2; c.beginPath(); c.moveTo(px - s * .46, py + s * .24);
+  c.bezierCurveTo(px - s * .44, py - s * .1, px - s * .2, py - s * .1, px - s * .12, py - s * .05);
+  c.bezierCurveTo(px - s * .06, py - s * .36, px + s * .3, py - s * .34, px + s * .3, py - s * .02);
+  c.bezierCurveTo(px + s * .44, py - s * .02, px + s * .5, py + s * .16, px + s * .46, py + s * .24); c.closePath(); c.fill();
+  c.fillStyle = P.drift; c.beginPath(); c.moveTo(px - s * .44, py + s * .16);
+  c.bezierCurveTo(px - s * .42, py - s * .12, px - s * .2, py - s * .14, px - s * .12, py - s * .09);
+  c.bezierCurveTo(px - s * .06, py - s * .38, px + s * .26, py - s * .38, px + s * .26, py - s * .06);
+  c.bezierCurveTo(px + s * .1, py + s * .06, px - s * .2, py + s * .02, px - s * .44, py + s * .16); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(px + (hash(x, y, i) - .5) * s * .5, py - s * .2 + hash(x, y, i + 4) * s * .2, s * .02, 0, 7); c.fill(); }
+}
+function drawDye(px, py, k, x, y) {
+  const c = cx, s = geo.cs, col = COL[k];
+  c.save(); c.translate(px, py); c.rotate(hash(x, y) * 6);
+  c.fillStyle = col.b; c.globalAlpha = .9; c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = s * (i % 2 ? .22 : .32) * (.85 + hash(x, y, i) * .3); i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  c.closePath(); c.fill(); c.globalAlpha = 1;
+  for (let i = 0; i < 4; i++) { const a = i * 1.7 + 1, r = s * .36; c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r, s * .04, 0, 7); c.fill(); }
+  // berries
+  [[-.07, -.04], [.08, -.02], [0, .09]].forEach(([bx, by]) => { c.fillStyle = col.d; c.beginPath(); c.arc(bx * s, by * s, s * .075, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(bx * s - s * .025, by * s - s * .025, s * .022, 0, 7); c.fill(); });
+  c.restore();
+}
+function mark(c, k, r, fill) { // colour-blind helper shape
+  c.fillStyle = fill; c.beginPath();
+  if (k === 0) c.arc(0, 0, r, 0, 7);
+  else if (k === 1) { c.moveTo(0, -r * 1.2); c.lineTo(r * 1.1, 0); c.lineTo(0, r * 1.2); c.lineTo(-r * 1.1, 0); c.closePath(); }
+  else { c.moveTo(0, -r * 1.2); c.lineTo(r * 1.15, r * .8); c.lineTo(-r * 1.15, r * .8); c.closePath(); }
+  c.fill();
+}
+function drawNest(px, py, k, t, x, y) {
+  const c = cx, s = geo.cs, col = COL[k];
+  const filled = G.cr.some((o, i) => o[0] === x && o[1] === y && o[2] === k && !(G.anim && G.anim.items[i].dur));
+  c.save(); c.translate(px, py);
+  const pulse = filled ? 1 : 1 + Math.sin(t / 380 + x + y) * .04;
+  c.scale(pulse, pulse);
+  if (filled) { c.fillStyle = col.l; c.globalAlpha = .55; c.beginPath(); c.arc(0, 0, s * .47, 0, 7); c.fill(); c.globalAlpha = 1; }
+  // woven twig ring
+  c.lineWidth = s * .09; c.strokeStyle = col.d; c.beginPath(); c.ellipse(0, s * .03, s * .37, s * .33, 0, 0, 7); c.stroke();
+  c.lineWidth = s * .05; c.strokeStyle = col.b; c.setLineDash([s * .1, s * .06]); c.beginPath(); c.ellipse(0, s * .01, s * .37, s * .33, 0, 0, 7); c.stroke(); c.setLineDash([]);
+  c.fillStyle = col.l; c.globalAlpha = .45; c.beginPath(); c.ellipse(0, s * .03, s * .3, s * .26, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+  mark(c, k, s * .08, col.d);
+  c.restore();
+}
+
+function ease(u) { return 1 - Math.pow(1 - u, 1.7); }
+function crPos(k, t) {
+  const o = G.cr[k];
+  if (G.anim) {
+    const it = G.anim.items[k], p = it.p;
+    if (it.dur) {
+      const u = Math.min(1, (t - G.anim.t0) / it.dur), f = ease(u) * (p.length - 1), i = Math.min(p.length - 2, Math.floor(f)), fr = f - i;
+      const seg = Math.min(p.length - 1, Math.round(f));
+      return { x: p[i][0] + (p[i + 1][0] - p[i][0]) * fr, y: p[i][1] + (p[i + 1][1] - p[i][1]) * fr, c: p[seg][2], seg, u, moving: u < 1 };
+    }
+    return { x: p[0][0], y: p[0][1], c: p[0][2], seg: 0, u: 1, moving: false };
+  }
+  return { x: o[0], y: o[1], c: o[2], u: 1, moving: false };
+}
+function drawCritter(k, t) {
+  const c = cx, s = geo.cs, q = crPos(k, t);
+  let px = cxp(q.x), py = cyp(q.y);
+  const col = COL[q.c], look = G.look[k];
+  let sx = 1, sy = 1, rot = 0, alpha = 1, scale = 1;
+  // idle breathing
+  const br = Math.sin(t / 520 + k * 1.7) * .03; sx += br; sy -= br;
+  // squash after impact
+  const sq = G.squash[k];
+  if (sq) {
+    const e = (t - sq.t) / 320;
+    if (e > 1) G.squash[k] = null; else {
+      const amp = Math.sin(e * Math.PI * 2.2) * Math.exp(-e * 3.2) * .32 * (sq.s || 1);
+      const d = DIRS[sq.d];
+      if (d[0]) { sx -= amp; sy += amp; px += d[0] * amp * s * .12; } else { sy -= amp; sx += amp; py += d[1] * amp * s * .12; }
+    }
+  }
+  if (q.moving) { const d = DIRS[G.anim.d]; if (d[0]) { sx += .14; sy -= .1; } else { sy += .14; sx -= .1; } }
+  // win hop
+  if (G.hop[k] && t > G.hop[k]) { const e = (t - G.hop[k]) / 520; if (e < 1) py -= Math.sin(e * Math.PI) * s * .32; }
+  // falling
+  let falling = false;
+  if (G.fallA && G.fallA.ks.includes(k)) { falling = true; const e = Math.min(1, (t - G.fallA.t) / 520); scale = 1 - e; rot = e * 5; alpha = 1 - e * e; }
+  if (scale <= .02) return;
+  // trail
+  if (q.moving && !reduce) {
+    const d = DIRS[G.anim.d];
+    for (let i = 1; i <= 4; i++) { c.fillStyle = col.l; c.globalAlpha = .22 / i; c.beginPath(); c.arc(px - d[0] * s * .18 * i, py - d[1] * s * .18 * i, s * .3 * (1 - i * .12), 0, 7); c.fill(); }
+    c.globalAlpha = 1;
+  }
+  c.save(); c.translate(px, py); c.globalAlpha = alpha;
+  // shadow
+  if (!falling) { c.fillStyle = P.shadow; c.beginPath(); c.ellipse(0, s * .3, s * .3 * sx, s * .09, 0, 0, 7); c.fill(); }
+  c.rotate(rot); c.scale(sx * scale, sy * scale);
+  const R = s * .33;
+  // feet
+  c.fillStyle = col.d; c.beginPath(); c.ellipse(-R * .45, R * .86, R * .28, R * .17, 0, 0, 7); c.ellipse(R * .45, R * .86, R * .28, R * .17, 0, 0, 7); c.fill();
+  // body with fuzzy tufts
+  c.fillStyle = col.d; c.beginPath(); c.arc(0, R * .06, R, 0, 7); c.fill();
+  c.fillStyle = col.b; c.beginPath(); c.arc(0, 0, R * .97, 0, 7);
+  for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * .45; c.moveTo(Math.cos(a) * R * .9, Math.sin(a) * R * .9); c.arc(Math.cos(a) * R * .92, Math.sin(a) * R * .92, R * .2, 0, 7); }
+  c.fill();
+  // light edge
+  c.fillStyle = col.l; c.globalAlpha = alpha * .7; c.beginPath(); c.ellipse(-R * .38, -R * .42, R * .3, R * .18, -.6, 0, 7); c.fill(); c.globalAlpha = alpha;
+  // belly mark
+  c.save(); c.translate(0, R * .66); mark(c, q.c, R * .1, 'rgba(255,255,255,.6)'); c.restore();
+  // face
+  const lx = look[0] * R * .16, ly = look[1] * R * .12;
+  const happy = G.happy[k] && !q.moving && !falling;
+  if (G.blink[k] < t) G.blink[k] = t + 2500 + Math.random() * 3500;
+  const blink = G.blink[k] - t < 110;
+  c.fillStyle = '#1b2230'; c.strokeStyle = '#1b2230'; c.lineWidth = R * .11; c.lineCap = 'round';
+  [-1, 1].forEach(sd => {
+    const ex = sd * R * .34 + lx, ey = -R * .1 + ly;
+    if (happy || G.done) { c.beginPath(); c.arc(ex, ey + R * .06, R * .13, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    else if (falling) { c.beginPath(); c.moveTo(ex - R * .1, ey - R * .1); c.lineTo(ex + R * .1, ey + R * .1); c.moveTo(ex + R * .1, ey - R * .1); c.lineTo(ex - R * .1, ey + R * .1); c.stroke(); }
+    else if (blink) { c.beginPath(); c.moveTo(ex - R * .12, ey); c.lineTo(ex + R * .12, ey); c.stroke(); }
+    else {
+      const big = q.moving ? 1.25 : 1;
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, ey, R * .17 * big, R * .2 * big, 0, 0, 7); c.fill();
+      c.fillStyle = '#1b2230'; c.beginPath(); c.arc(ex + look[0] * R * .06, ey + look[1] * R * .07, R * .1, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(ex + look[0] * R * .06 - R * .04, ey + look[1] * R * .07 - R * .04, R * .035, 0, 7); c.fill();
+    }
+  });
+  // cheeks + mouth
+  c.fillStyle = 'rgba(255,120,140,.45)'; c.beginPath(); c.ellipse(-R * .58 + lx, R * .14 + ly, R * .13, R * .08, 0, 0, 7); c.ellipse(R * .58 + lx, R * .14 + ly, R * .13, R * .08, 0, 0, 7); c.fill();
+  c.lineWidth = R * .08;
+  if (q.moving || falling) { c.fillStyle = '#1b2230'; c.beginPath(); c.ellipse(lx, R * .2 + ly, R * .08, R * .1, 0, 0, 7); c.fill(); }
+  else { c.beginPath(); c.arc(lx, R * .1 + ly, R * (happy ? .14 : .08), .2, Math.PI - .2); c.stroke(); }
+  c.restore();
+}
+
+function drawDemo(t) {
+  if (!G.demo || G.moves) return;
+  const d = DIRS[G.L.demo], o = G.cr[G.L.demoK || 0], s = geo.cs;
+  const e = ((t - demoT) % 1800) / 1800; if (e > .8) return;
+  const u = Math.min(1, e / .6), x0 = cxp(o[0]), y0 = cyp(o[1]) + s * .5, len = s * 1.6;
+  const x = x0 + d[0] * len * ease(u), y = y0 + d[1] * len * ease(u), c = cx;
+  c.globalAlpha = Math.min(1, e * 6) * (e > .65 ? (.8 - e) / .15 : 1);
+  c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = s * .12; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke();
+  c.fillStyle = '#fff'; c.strokeStyle = P.ink; c.lineWidth = 2.5;
+  c.beginPath(); c.arc(x, y, s * .17, 0, 7); c.fill(); c.stroke();
+  c.globalAlpha = 1;
+}
+
+function stepParts(c, dt) {
+  parts = parts.filter(p => (p.life += dt) < p.max);
+  for (const p of parts) {
+    p.vy += p.g * dt / 16; p.x += p.vx * dt / 16; p.y += p.vy * dt / 16; p.vx *= .985;
+    const a = 1 - p.life / p.max; c.globalAlpha = Math.max(0, a); c.fillStyle = p.col;
+    if (p.type === 'flake') { p.rot += p.vr; c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-p.r, -p.r * .5, p.r * 2, p.r); c.restore(); }
+    else if (p.type === 'spark') { c.save(); c.translate(p.x, p.y); c.rotate(p.life / 200); c.fillRect(-p.r * .3, -p.r * 1.4, p.r * .6, p.r * 2.8); c.fillRect(-p.r * 1.4, -p.r * .3, p.r * 2.8, p.r * .6); c.restore(); }
+    else { c.beginPath(); c.arc(p.x, p.y, p.r * (p.type === 'puff' ? 1 + p.life / p.max : 1), 0, 7); c.fill(); }
+  }
+  c.globalAlpha = 1;
+}
+
+/* ---------- main loop ---------- */
+let last = now();
+function frame(t) {
+  requestAnimationFrame(frame);
+  try { tick(t); } catch (e) { if (G && G.anim) { try { finishMove(); } catch (_) { G.anim = null; } } }
+}
+function tick(t) {
+  const dt = Math.min(50, Math.max(0, t - last)); last = t;
+  if (screen === 'game' && G && geo.ok) {
+    // animation progress & events
+    if (G.anim) {
+      const a = G.anim;
+      a.items.forEach(it => {
+        if (!it.dur) return;
+        const q = crPos(it.k, t);
+        if (q.seg !== it.seg) {
+          const cell = it.p[q.seg], prevC = it.p[it.seg][2]; it.seg = q.seg;
+          if (cell[2] !== prevC) { SFX.dye(); burst(cell[0], cell[1], COL[cell[2]].b, 12, 'drop'); }
+        }
+        if (!it.hit && t - a.t0 >= it.dur) {
+          it.hit = true;
+          const e = it.p[it.p.length - 1], tile = G.g[e[1]][e[0]];
+          if (tile === 'o') return;
+          G.squash[it.k] = { t, d: a.d };
+          if (tile === 'm') { SFX.drift(); puffAt(cxp(e[0]), cyp(e[1]), 0, 0); burst(e[0], e[1], '#ffffff', 8, 'puff'); }
+          else { SFX.bump(it.k); try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} const d = DIRS[a.d]; puffAt(cxp(e[0]), cyp(e[1]), d[0], d[1]); shake = Math.max(shake, 3); }
+        }
+      });
+      if (t - a.t0 >= a.end) finishMove();
+    }
+    const c = cx; c.setTransform(geo.dpr, 0, 0, geo.dpr, 0, 0); c.clearRect(0, 0, geo.w, geo.h);
+    if (shake > .2 && !reduce) { c.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .86; } else shake = 0;
+    drawBoard(t);
+    // draw critters, top to bottom for overlap
+    const order = G.cr.map((_, k) => k).sort((a, b) => crPos(a, t).y - crPos(b, t).y);
+    order.forEach(k => drawCritter(k, t));
+    drawDemo(t);
+    stepParts(c, dt);
+  } else if (screen === 'game' && G && G.anim && t - G.anim.t0 >= G.anim.end) finishMove();
+  else if (screen === 'title') drawScene(t);
+}
+
+/* ---------- title scene ---------- */
+const sc = $('#scene'), sx2 = sc.getContext('2d');
+let flakes = [];
+function drawScene(t) {
+  const r = sc.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  if (sceneDirty || sc.width !== Math.round(r.width * dpr)) { sc.width = Math.round(r.width * dpr); sc.height = Math.round(r.height * dpr); sceneDirty = false; }
+  const c = sx2, W = r.width, H = r.height, dark = P.dark;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sky = c.createLinearGradient(0, 0, 0, H * .55);
+  if (dark) { sky.addColorStop(0, '#081426'); sky.addColorStop(1, '#1c4a6e'); } else { sky.addColorStop(0, '#7cc7ec'); sky.addColorStop(1, '#ffd9c2'); }
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  if (dark) { c.fillStyle = '#fff'; for (let i = 0; i < 60; i++) { c.globalAlpha = .3 + .5 * Math.abs(Math.sin(t / 900 + i)); c.fillRect(hash(i, 1) * W, hash(i, 2) * H * .4, 1.6, 1.6); } c.globalAlpha = 1; c.fillStyle = '#f4f1dc'; c.beginPath(); c.arc(W * .78, H * .12, 22, 0, 7); c.fill(); }
+  else { c.fillStyle = 'rgba(255,240,210,.9)'; c.beginPath(); c.arc(W * .74, H * .2, 34, 0, 7); c.fill(); }
+  // mountains, three layers
+  const hz = H * .48;
+  [[dark ? '#2a557a' : '#b9d9ee', .26, 3], [dark ? '#1d4263' : '#8fbfdf', .17, 5], [dark ? '#123150' : '#5f9fc8', .09, 8]].forEach(([col, hgt, n], L) => {
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, hz);
+    for (let i = 0; i <= n; i++) { const x = i / n * W, y = hz - H * hgt * (.55 + hash(i, L) * .6); c.lineTo(x - W / n / 2, hz - H * hgt * .25); c.lineTo(x, y); }
+    c.lineTo(W, hz); c.closePath(); c.fill();
+    if (L === 0) { c.fillStyle = dark ? 'rgba(220,235,250,.55)' : '#fff'; for (let i = 0; i <= n; i++) { const x = i / n * W, y = hz - H * hgt * (.55 + hash(i, L) * .6); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 16, y + 18); c.lineTo(x + 16, y + 18); c.fill(); } }
+  });
+  // pines
+  for (let i = 0; i < 14; i++) {
+    const x = hash(i, 7) * W, h = 30 + hash(i, 8) * 40, y = hz + 4;
+    c.fillStyle = dark ? '#0a2236' : '#2f6e7e';
+    for (let j = 0; j < 3; j++) { c.beginPath(); c.moveTo(x, y - h + j * h * .25); c.lineTo(x - h * (.22 + j * .06), y - h * .35 + j * h * .25); c.lineTo(x + h * (.22 + j * .06), y - h * .35 + j * h * .25); c.fill(); }
+  }
+  // lake
+  const lake = c.createLinearGradient(0, hz, 0, H);
+  if (dark) { lake.addColorStop(0, '#2a5f86'); lake.addColorStop(1, '#0e2a44'); } else { lake.addColorStop(0, '#e6f7ff'); lake.addColorStop(1, '#9fd6ef'); }
+  c.fillStyle = lake; c.fillRect(0, hz, W, H - hz);
+  c.strokeStyle = dark ? 'rgba(180,230,255,.12)' : 'rgba(255,255,255,.7)'; c.lineWidth = 3;
+  for (let i = 0; i < 7; i++) { const y = hz + 20 + i * (H - hz) / 7; c.beginPath(); c.moveTo(W * hash(i, 3) * .5, y); c.lineTo(W * hash(i, 3) * .5 + W * .3, y); c.stroke(); }
+  // three critters gliding
+  const s = Math.min(W, H) * .2;
+  [[0, .3, .64, 1], [1, .62, .76, -1], [2, .45, .88, 1]].forEach(([k, fx, fy, dir], i) => {
+    const sp = 12000 + i * 2600, ph = ((t + i * 4100) % sp) / sp, x = dir > 0 ? -s + ph * (W + 2 * s) : W + s - ph * (W + 2 * s), y = H * fy;
+    const col = COL[k], R = s * .33 * (1 + i * .12);
+    c.fillStyle = 'rgba(20,60,90,.18)'; c.beginPath(); c.ellipse(x, y + R * 1.05, R * 1.1, R * .25, 0, 0, 7); c.fill();
+    c.fillStyle = col.l; for (let j = 1; j < 4; j++) { c.globalAlpha = .25 / j; c.beginPath(); c.arc(x - dir * R * .6 * j, y, R * (1 - j * .15), 0, 7); c.fill(); }
+    c.globalAlpha = 1;
+    c.fillStyle = col.d; c.beginPath(); c.arc(x, y + R * .06, R, 0, 7); c.fill();
+    c.fillStyle = col.b; c.beginPath(); c.arc(x, y, R * .97, 0, 7); c.fill();
+    c.fillStyle = col.l; c.globalAlpha = .7; c.beginPath(); c.ellipse(x - R * .38, y - R * .42, R * .3, R * .18, -.6, 0, 7); c.fill(); c.globalAlpha = 1;
+    [-1, 1].forEach(sd => { const ex = x + sd * R * .34 + dir * R * .16; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, y - R * .1, R * .2, R * .24, 0, 0, 7); c.fill(); c.fillStyle = '#1b2230'; c.beginPath(); c.arc(ex + dir * R * .07, y - R * .1, R * .11, 0, 7); c.fill(); });
+    c.fillStyle = '#1b2230'; c.beginPath(); c.ellipse(x + dir * R * .16, y + R * .22, R * .08, R * .1, 0, 0, 7); c.fill();
+  });
+  // snowfall
+  if (flakes.length < 70) flakes.push({ x: Math.random() * W, y: -5, v: .3 + Math.random() * .8, r: 1 + Math.random() * 2.4, w: Math.random() * 6 });
+  c.fillStyle = 'rgba(255,255,255,.85)';
+  flakes = flakes.filter(f => { f.y += f.v * (reduce ? 0 : 1); f.x += Math.sin(t / 900 + f.w) * .3; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); return f.y < H + 5; });
+}
+
+/* ---------- boot ---------- */
+function boot(d) {
+  if (d && d.save && d.save.stars) { save = Object.assign(save, d.save); persist(); paintSnd(); }
+  if (d && d.screen === 'game' && LEVELS[d.lv] && unlocked(d.lv)) startLevel(d.lv);
+  requestAnimationFrame(frame);
+}
+try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ save, screen, lv: G ? G.i : 0 })); } catch (e) {}
+const H2 = window.claude && window.claude.hot;
+if (H2 && H2.ready) H2.ready(boot); else boot((H2 && H2.data) || {});
+}
+</script>
+</body>
+</html>
