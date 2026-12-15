@@ -2,13 +2,17 @@
 
 An ice-sliding puzzle game. Every swipe sends all the critters gliding across the frozen lake at once until a rock, the edge or another critter stops them. Land each one on the nest of its own colour.
 
-19 levels bring in rocks, holes, snowdrifts, berry dye and a third critter. Each level has a par worked out by a solver, stars, undo, restart and level select. Progress and the mute setting are saved on the device.
+45 levels in three worlds of 15 bring in rocks, holes, snowdrifts, berry dye and a third critter. Each level has a par worked out by a solver, and you earn 1 to 3 stars depending on how close you get to it.
+
+- **Worlds:** Frosty Shallows is open from the start, Thin Ice opens at 30 stars and Berry Hollow at 60.
+- **Hats:** seven hats unlock as your star total grows, and every Slipkin can wear the one you pick on the Hats screen.
+- **Saved on the device:** stars, opened worlds, the chosen hat and the mute setting.
 
 ## What's here
 
 | Folder | What it is |
 | --- | --- |
-| `web/` | The game itself: `engine.js` (slide rules and solver), `levels.js` (level layouts), `page.html` (UI, drawing, sound, input), `gen.js` (level generator used while designing), `build.js` (solves every level, sets par, writes `slipkins.html`). `fonts/` holds the bundled Fredoka and Nunito fonts (SIL Open Font License). |
+| `web/` | The game itself: `engine.js` (slide rules and solver), `levels.js` (level layouts, each with its world and a fixed id that its saved stars are kept under), `page.html` (UI, drawing, sound, input), `gen.js` (level generator used while designing), `build.js` (solves every level, sets par, writes `slipkins.html`). `fonts/` holds the bundled Fredoka and Nunito fonts (SIL Open Font License). |
 | `android/` | Android app that runs the game offline in a WebView, portrait only. |
 | `scripts/build-android-web.js` | Builds the game and copies an offline copy (bundled fonts, no network) into `android/app/src/main/assets/www/`. |
 | `.github/workflows/android.yml` | Builds the debug APK on every push to `main`. |

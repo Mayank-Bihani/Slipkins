@@ -29,7 +29,8 @@ import java.util.Map;
  *
  * The page is served from the app's assets at https://appassets.androidplatform.net/,
  * a host reserved for this purpose that never reaches the network. A stable https
- * origin keeps localStorage (saved stars and the mute setting) between launches.
+ * origin keeps localStorage (stars, opened worlds, the chosen hat and the mute setting)
+ * between launches.
  */
 public class MainActivity extends Activity {
 
@@ -37,11 +38,12 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://" + HOST + "/index.html";
     private static final String ASSET_ROOT = "www";
 
-    /** Back button: game -> level select -> title -> leave the app. */
+    /** Back button: game -> level select -> title -> leave the app; hats go back to where they were opened from. */
     private static final String BACK_JS =
             "(function(){"
             + "function vis(id){var e=document.getElementById(id);return e&&!e.hidden;}"
             + "if(vis('game')){document.getElementById('gMenu').click();return true;}"
+            + "if(vis('wardrobe')){document.getElementById('wBack').click();return true;}"
             + "if(vis('select')){document.getElementById('selBack').click();return true;}"
             + "return false;})()";
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Slipkins</title>
-<meta name="claude:search" content="Slipkins is a casual sliding puzzle game for phones and desktop. Swipe to send round, fuzzy critters gliding across a frozen lake until something stops them, and land each one on the nest of its own colour. Holes, snowdrifts and berry dye join the puzzles across nineteen levels with stars, undo and level select. It plays like an ice-slide or tilt-maze puzzle.">
+<title>Slipkins: Worlds</title>
+<meta name="claude:search" content="Slipkins is a casual sliding puzzle game for phones and desktop. Swipe to send round, fuzzy critters gliding across a frozen lake until something stops them, and land each one on the nest of its own colour. Holes, snowdrifts and berry dye join the puzzles across 45 levels in three worlds. Stars from each level open new worlds and unlock hats for the critters to wear. It has undo, level select and progress saved on the device. It plays like an ice-slide or tilt-maze puzzle.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -57,6 +57,37 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .lvb.lock{opacity:.5;box-shadow:none;background:var(--soft)}
 .lvb.next{outline:3px solid var(--accent);outline-offset:-3px}
 .lvb:active:not(.lock){transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+#worlds{flex:1;overflow-y:auto;padding:6px 16px 28px;-webkit-overflow-scrolling:touch}
+.world{max-width:560px;margin:0 auto 22px;width:100%}
+.whead{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:var(--card);box-shadow:0 4px 0 var(--shadow);margin-bottom:12px}
+.wnum{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 22px Fredoka,ui-rounded,sans-serif;flex:none}
+.whead .wn{flex:1;line-height:1.2}.whead .wn b{font-family:Fredoka,ui-rounded,sans-serif;font-size:20px;font-weight:600;display:block}
+.whead .wn span{font-size:14px;color:var(--ink2)}
+.wst{display:flex;align-items:center;gap:3px;font:600 17px Fredoka,ui-rounded,sans-serif;flex:none}.wst svg{width:20px;height:20px}
+.world.closed .whead{background:var(--soft);box-shadow:none}
+.wgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.wgrid .lvb{border-radius:16px}.wgrid .lvb .big{font-size:23px}.wgrid .lvb .st svg{width:12px;height:12px}
+.sp{display:inline-flex;align-items:center;gap:4px;font:600 18px Fredoka,ui-rounded,sans-serif}.sp svg{width:22px;height:22px}
+.tstars{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:light-dark(rgba(255,255,255,.85),rgba(22,54,80,.85));color:light-dark(#0f2a44,#fff);font:600 18px Fredoka,ui-rounded,sans-serif}.tstars svg{width:22px;height:22px}
+#hats{flex:1;overflow-y:auto;padding:6px 16px 28px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-content:start;max-width:560px;width:100%;margin:0 auto}
+.hat{border-radius:22px;background:var(--card);box-shadow:0 4px 0 var(--shadow);padding:10px 10px 12px;display:grid;justify-items:center;gap:4px;text-align:center}
+.hat canvas{width:96px;height:96px}
+.hat b{font-family:Fredoka,ui-rounded,sans-serif;font-weight:600;font-size:17px;line-height:1.1}
+.hat span{font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:3px}.hat span svg{width:15px;height:15px}
+.hat.on{outline:3px solid var(--accent);outline-offset:-3px}
+.hat.locked{background:var(--soft);box-shadow:none}.hat.locked canvas{opacity:.35;filter:grayscale(1)}
+.hat:active:not(.locked){transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
+#game.w1{background:radial-gradient(120% 70% at 50% 0%,light-dark(#e4fbf5,#0f3b45),light-dark(#c2ece6,#09232f))}
+#game.w2{background:radial-gradient(120% 70% at 50% 0%,light-dark(#fbf0fb,#2b2350),light-dark(#e9dcf5,#150f2c))}
+.prog{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 4px}
+.prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffc22b,#ff6b4a);transition:width 1s cubic-bezier(.3,.8,.3,1) .7s}
+.tot{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--ink2);margin-top:6px;text-align:left;gap:8px}
+.tot b{font:600 18px Fredoka,ui-rounded,sans-serif;color:var(--ink);display:inline-flex;align-items:center;gap:4px;flex:none}.tot b svg{width:20px;height:20px}
+.unl{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:18px;padding:8px 10px;margin:10px 0 0;text-align:left;animation:rise .45s cubic-bezier(.2,1.4,.4,1) both}
+.unl canvas{width:56px;height:56px;flex:none}.unl .wnum{width:44px;height:44px;margin:0 6px}
+.unl div{flex:1;line-height:1.2}.unl div b{display:block;font-family:Fredoka,ui-rounded,sans-serif;font-weight:600;font-size:17px}.unl div span{font-size:14px;color:var(--ink2)}
+.sm{min-height:40px;padding:0 14px;font-size:15px}
+.panel .note{margin:12px 0 0;font-size:15px}
 .sel-note{text-align:center;color:var(--ink2);font-size:15px;margin:0 0 4px}
 /* game */
 #game{background:radial-gradient(120% 70% at 50% 0%,var(--bg2),var(--bg))}
@@ -70,9 +101,10 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 #moves span{font-size:13px;color:var(--ink2)}
 /* overlay */
 .ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,30,50,.38);padding:20px;animation:fade .25s ease-out}
-.panel{background:var(--card);border-radius:28px;padding:26px 22px 22px;width:min(340px,100%);text-align:center;box-shadow:0 18px 50px rgba(0,20,40,.35);animation:rise .38s cubic-bezier(.2,1.4,.4,1)}
+.panel{background:var(--card);border-radius:28px;padding:24px 20px 20px;width:min(360px,100%);max-height:100%;overflow-y:auto;text-align:center;box-shadow:0 18px 50px rgba(0,20,40,.35);animation:rise .38s cubic-bezier(.2,1.4,.4,1)}
 .panel h2{margin:0;font-size:34px;font-weight:600;line-height:1.05}
-.panel p{margin:8px 0 18px;color:var(--ink2)}
+.panel p{margin:8px 0 14px;color:var(--ink2)}
+.panel .trow{margin-top:16px}
 .panel .trow{flex-direction:column;align-items:stretch}
 .stars{display:flex;justify-content:center;gap:6px;margin:14px 0 2px}
 .stars svg{width:56px;height:56px;transform:scale(0)}
@@ -90,17 +122,27 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
   <div class="tcard">
     <h1>Slipkins</h1>
     <p>Swipe to slide the little ones home across the ice.</p>
-    <div class="trow"><button class="pill" id="play">Play</button><button class="pill alt" id="toSel">Levels</button></div>
+    <div class="tstars" id="tStars"></div>
+    <div class="trow"><button class="pill" id="play">Play</button><button class="pill alt" id="toSel">Worlds</button><button class="pill alt" id="toWard">Hats</button></div>
   </div>
 </section>
 
 <section id="select" class="screen" hidden>
   <div class="bar">
     <button class="ico" id="selBack" aria-label="Back to title"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="mid"><b>Levels</b><span id="selSum"></span></div>
+    <div class="mid"><b>Worlds</b><span id="selSum"></span></div>
+    <button class="ico" id="selHats" aria-label="Hats"><svg viewBox="0 0 24 24"><path d="M5 17h14"/><path d="M7 17c0-6 2-10 5-10s5 4 5 10"/><circle cx="12" cy="5" r="1.6"/></svg></button>
+  </div>
+  <div id="worlds"></div>
+</section>
+
+<section id="wardrobe" class="screen" hidden>
+  <div class="bar">
+    <button class="ico" id="wBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="mid"><b>Hats</b><span id="wSum"></span></div>
     <button class="ico sndBtn" aria-label="Sound on"></button>
   </div>
-  <div id="grid"></div>
+  <div id="hats"></div>
 </section>
 
 <section id="game" class="screen" hidden>
@@ -134,13 +176,34 @@ const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- save ---------- */
-const KEY = 'slipkins.v1';
-let save = { stars: {}, mute: false };
+const WORLDS = [
+  { name: 'Frosty Shallows', blurb: 'Rocks, the pond edge and a friend.', need: 0, col: '#3aa7dc' },
+  { name: 'Thin Ice', blurb: 'Holes to dodge and snowdrifts to stop on.', need: 30, col: '#21a594' },
+  { name: 'Berry Hollow', blurb: 'Berry dye and three Slipkins at once.', need: 60, col: '#a457d6' }
+];
+const HATS = [
+  { id: 'scarf', name: 'Cosy scarf', need: 6 },
+  { id: 'muffs', name: 'Earmuffs', need: 15 },
+  { id: 'bobble', name: 'Bobble hat', need: 27 },
+  { id: 'flower', name: 'Snow flower', need: 40 },
+  { id: 'party', name: 'Party hat', need: 58 },
+  { id: 'top', name: 'Top hat', need: 80 },
+  { id: 'crown', name: 'Ice crown', need: 110 }
+];
+const MAXST = LEVELS.length * 3;
+const W0 = WORLDS.map((_, w) => LEVELS.findIndex(L => L.w === w));
+const WN = WORLDS.map((_, w) => LEVELS.filter(L => L.w === w).length);
+const KEY = 'slipkins.worlds.v1';
+let save = { stars: {}, mute: false, hat: '' };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.stars) save = Object.assign(save, s); } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
-const solvedCount = () => Object.keys(save.stars).length;
-const unlocked = i => i === 0 || save.stars[i - 1] != null || save.stars[i] != null;
-const firstOpen = () => { for (let i = 0; i < LEVELS.length; i++) if (save.stars[i] == null) return i; return LEVELS.length - 1; };
+const starsOf = i => save.stars[LEVELS[i].id];
+const total = () => LEVELS.reduce((a, L) => a + (save.stars[L.id] || 0), 0);
+const solvedCount = () => LEVELS.filter(L => save.stars[L.id] != null).length;
+const worldOpen = w => total() >= WORLDS[w].need;
+const unlocked = i => { const L = LEVELS[i]; return worldOpen(L.w) && (i === W0[L.w] || starsOf(i - 1) != null || starsOf(i) != null); };
+const firstOpen = () => { for (let i = 0; i < LEVELS.length; i++) if (unlocked(i) && starsOf(i) == null) return i; return -1; };
+const hatOpen = id => !id || HATS.some(h => h.id === id && total() >= h.need);
 
 /* ---------- sound ---------- */
 let AC = null, master = null;
@@ -178,7 +241,8 @@ const SFX = {
   win: () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => { tone(f, .45, 'triangle', .2, null, i * .09); tone(f * 2, .3, 'sine', .05, null, i * .09); }),
   star: i => tone([880, 1046.5, 1318.5][i], .35, 'triangle', .2),
   tap: () => tone(660, .07, 'sine', .12, 520),
-  undo: () => tone(440, .1, 'sine', .14, 300)
+  undo: () => tone(440, .1, 'sine', .14, 300),
+  unlock: () => [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => { tone(f, .3, 'triangle', .16, null, i * .07); tone(f * 1.5, .5, 'sine', .06, null, .3 + i * .05); })
 };
 const SND_ON = '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
 const SND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
@@ -201,24 +265,58 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { re
 
 /* ---------- screens ---------- */
 let screen = 'title';
-function show(id) { ['title', 'select', 'game'].forEach(s => $('#' + s).hidden = s !== id); screen = id; if (id === 'select') buildSelect(); if (id === 'game') sizeCanvas(); if (id === 'title') sceneDirty = true; }
-$('#play').addEventListener('click', () => { audio(); SFX.tap(); startLevel(firstOpen()); });
+let wFrom = 'title';
+function show(id) {
+  ['title', 'select', 'game', 'wardrobe'].forEach(s => $('#' + s).hidden = s !== id); screen = id;
+  if (id === 'select') buildSelect(); if (id === 'wardrobe') buildWardrobe(); if (id === 'game') sizeCanvas();
+  if (id === 'title') { sceneDirty = true; $('#tStars').innerHTML = `${STAR(true)} ${total()} of ${MAXST}`; }
+}
+$('#play').addEventListener('click', () => { audio(); SFX.tap(); const f = firstOpen(); if (f < 0) show('select'); else startLevel(f); });
 $('#toSel').addEventListener('click', () => { audio(); SFX.tap(); show('select'); });
+$('#toWard').addEventListener('click', () => { audio(); SFX.tap(); wFrom = 'title'; show('wardrobe'); });
+$('#selHats').addEventListener('click', () => { SFX.tap(); wFrom = 'select'; show('wardrobe'); });
+$('#wBack').addEventListener('click', () => { SFX.tap(); show(wFrom); });
 $('#selBack').addEventListener('click', () => { SFX.tap(); show('title'); });
 $('#gMenu').addEventListener('click', () => { SFX.tap(); show('select'); });
 
 const STAR = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : 'off'}"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1L3.2 9.2l6.1-.8z" fill="${on ? '#ffc22b' : 'var(--soft)'}" stroke="${on ? '#df9600' : 'var(--ink2)'}" stroke-width="1.4" stroke-linejoin="round" opacity="${on ? 1 : .55}"/></svg>`;
 const LOCK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
 function buildSelect() {
-  const tot = Object.values(save.stars).reduce((a, b) => a + b, 0), nx = firstOpen();
-  $('#selSum').textContent = `${solvedCount()} of ${LEVELS.length} solved · ${tot} of ${LEVELS.length * 3} stars`;
-  $('#grid').innerHTML = LEVELS.map((L, i) => {
-    const u = unlocked(i), s = save.stars[i] || 0;
-    return `<button class="lvb${u ? '' : ' lock'}${u && i === nx && save.stars[i] == null ? ' next' : ''}" data-i="${i}" ${u ? '' : 'disabled'} aria-label="Level ${i + 1}${u ? ', ' + s + ' stars' : ', locked'}">${u ? `<span class="big">${i + 1}</span><span class="st">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span>` : LOCK}</button>`;
+  const tot = total(), nx = firstOpen();
+  $('#selSum').textContent = `${solvedCount()} of ${LEVELS.length} solved · ${tot} of ${MAXST} stars`;
+  $('#worlds').innerHTML = WORLDS.map((W, w) => {
+    const open = worldOpen(w), ws = LEVELS.reduce((a, L) => a + (L.w === w ? save.stars[L.id] || 0 : 0), 0);
+    const sub = open ? W.blurb : `Collect ${W.need} stars to open. ${W.need - tot} to go.`;
+    const cells = LEVELS.map((L, i) => {
+      if (L.w !== w) return '';
+      const u = unlocked(i), s = save.stars[L.id] || 0, n = i - W0[w] + 1;
+      return `<button class="lvb${u ? '' : ' lock'}${i === nx ? ' next' : ''}" data-i="${i}" ${u ? '' : 'disabled'} aria-label="${W.name} level ${n}${u ? ', ' + s + ' stars' : ', locked'}">${u ? `<span class="big">${n}</span><span class="st">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span>` : LOCK}</button>`;
+    }).join('');
+    return `<div class="world${open ? '' : ' closed'}"><div class="whead"><div class="wnum" style="background:${W.col}">${w + 1}</div><div class="wn"><b>${W.name}</b><span>${sub}</span></div><div class="wst">${open ? STAR(true) + ' ' + ws + '/' + WN[w] * 3 : LOCK}</div></div><div class="wgrid">${cells}</div></div>`;
   }).join('');
-  $('#grid').querySelectorAll('.lvb .st svg').forEach(s => s.style.transform = 'scale(1)');
+  const t = $('#worlds .lvb.next'); if (t && t.scrollIntoView) try { t.scrollIntoView({ block: 'center' }); } catch (e) {}
 }
-$('#grid').addEventListener('click', e => { const b = e.target.closest('.lvb'); if (!b || b.disabled) return; audio(); SFX.tap(); startLevel(+b.dataset.i); });
+$('#worlds').addEventListener('click', e => { const b = e.target.closest('.lvb'); if (!b || b.disabled) return; audio(); SFX.tap(); startLevel(+b.dataset.i); });
+
+function buildWardrobe() {
+  const tot = total();
+  $('#wSum').textContent = `${HATS.filter(h => tot >= h.need).length} of ${HATS.length} unlocked · ${tot} stars`;
+  const list = [{ id: '', name: 'No hat', need: 0 }].concat(HATS);
+  $('#hats').innerHTML = list.map(h => {
+    const open = tot >= h.need, on = (save.hat || '') === h.id;
+    return `<button class="hat${open ? '' : ' locked'}${on ? ' on' : ''}" data-h="${h.id}" ${open ? '' : 'disabled'} aria-label="${h.name}${on ? ', wearing' : open ? '' : ', needs ' + h.need + ' stars'}"><canvas data-hat="${h.id}"></canvas><b>${h.name}</b><span>${on ? 'Wearing' : open ? 'Tap to wear' : STAR(false) + ' ' + h.need + ' stars'}</span></button>`;
+  }).join('');
+  paintHats($('#hats'));
+}
+$('#hats').addEventListener('click', e => { const b = e.target.closest('.hat'); if (!b || b.disabled) return; audio(); save.hat = b.dataset.h; persist(); SFX.dye(); buildWardrobe(); });
+function paintHats(root) {
+  root.querySelectorAll('canvas[data-hat]').forEach((c, j) => {
+    const r = c.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), w = r.width || 96, h = r.height || 96;
+    c.width = Math.round(w * d); c.height = Math.round(h * d);
+    const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+    try { buddy(x, w / 2, h * .6, w * .3, j % 3, c.dataset.hat, 0); } catch (e) {}
+  });
+}
 
 /* ---------- game state ---------- */
 const cv = $('#cv'), cx = cv.getContext('2d');
@@ -237,7 +335,8 @@ function startLevel(i) {
   parts = []; shake = 0; demoT = now();
   $('#ov').hidden = true;
   $('#lName').textContent = L.n;
-  $('#lNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
+  $('#lNum').textContent = `${WORLDS[L.w].name} · ${i - W0[L.w] + 1} of ${WN[L.w]}`;
+  $('#game').className = 'screen w' + L.w;
   $('#tip').textContent = L.tip || '';
   updateHud();
   show('game');
@@ -290,7 +389,8 @@ function finishMove() {
   if (won(G.g, G.cr)) {
     G.done = true;
     const st = G.moves <= G.L.par ? 3 : G.moves <= G.L.par + Math.max(2, Math.ceil(G.L.par * .35)) ? 2 : 1;
-    const prev = save.stars[G.i] || 0; save.stars[G.i] = Math.max(prev, st); persist();
+    const before = total(), prev = save.stars[G.L.id] || 0; save.stars[G.L.id] = Math.max(prev, st); persist();
+    G.win = { st, prev, before, after: total() };
     const g0 = G;
     setTimeout(() => { if (G !== g0) return; SFX.win(); G.cr.forEach((o, k) => G.hop[k] = now() + k * 90); confetti(); }, 260);
     setTimeout(() => { if (G === g0 && screen === 'game') showWin(st); }, 1250);
@@ -310,15 +410,40 @@ $('#undo').addEventListener('click', undo);
 $('#reset').addEventListener('click', restart);
 
 function panel(html) { $('#panel').innerHTML = html; $('#ov').hidden = false; }
+function nextGoal(n) {
+  const gs = HATS.map(h => ({ need: h.need, label: 'the ' + h.name })).concat(WORLDS.slice(1).map(W => ({ need: W.need, label: W.name }))).sort((a, b) => a.need - b.need);
+  const nx = gs.find(g => g.need > n), lo = gs.filter(g => g.need <= n).reduce((a, g) => Math.max(a, g.need), 0);
+  return { nx, lo };
+}
 function showWin(st) {
-  const last = G.i === LEVELS.length - 1;
+  const wi = G.win || { st, prev: 0, before: total(), after: total() }, { before, after } = wi, gain = after - before;
+  const ni = G.i + 1, last = ni >= LEVELS.length, endW = !last && LEVELS[ni].w !== G.L.w;
   const msg = st === 3 ? `Perfect. ${G.moves} moves, the best there is.` : `Solved in ${G.moves} moves. It can be done in ${G.L.par}.`;
-  panel(`<h2>${last ? 'Every Slipkin is home' : ['Home safe', 'Snug as can be', 'Nicely done', 'All tucked in'][G.i % 4]}</h2>
+  const newHats = HATS.filter(h => h.need > before && h.need <= after);
+  const newWorlds = WORLDS.map((W, w) => w).filter(w => w > 0 && WORLDS[w].need > before && WORLDS[w].need <= after);
+  const { nx, lo } = nextGoal(after), p0 = nx ? Math.max(0, (before - lo) / (nx.need - lo)) : 1, p1 = nx ? (after - lo) / (nx.need - lo) : 1;
+  let unl = newWorlds.map(w => `<div class="unl"><div class="wnum" style="background:${WORLDS[w].col}">${w + 1}</div><div><b>${WORLDS[w].name} is open</b><span>${WORLDS[w].blurb}</span></div></div>`).join('');
+  unl += newHats.map(h => `<div class="unl"><canvas data-hat="${h.id}"></canvas><div><b>New: ${h.name}</b><span>Every Slipkin can wear it.</span></div><button class="pill sm" data-wear="${h.id}">Wear it</button></div>`).join('');
+  let next, note = '';
+  if (last) next = '<button class="pill" id="oSel">See all worlds</button>';
+  else if (unlocked(ni)) next = `<button class="pill" id="oNext">${endW ? 'On to ' + WORLDS[LEVELS[ni].w].name : 'Next level'}</button>`;
+  else { const W = WORLDS[LEVELS[ni].w]; note = `<p class="note">${W.name} opens at ${W.need} stars. You have ${after}, so replay a few levels for more.</p>`; next = '<button class="pill" id="oSel">Replay for stars</button>'; }
+  const title = last ? 'Every Slipkin is home' : endW ? 'World cleared' : ['Home safe', 'Snug as can be', 'Nicely done', 'All tucked in'][G.i % 4];
+  panel(`<h2>${title}</h2>
     <div class="stars">${[0, 1, 2].map(k => STAR(k < st)).join('')}</div>
     <p>${msg}${last ? ' You cleared the whole lake.' : ''}</p>
-    <div class="trow">${last ? '<button class="pill" id="oSel">Level select</button>' : '<button class="pill" id="oNext">Next level</button>'}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+    <div class="tot"><b>${STAR(true)} <span id="oTot">${before}</span>${gain ? ` <small style="color:#df7a00">+${gain}</small>` : ''}</b><span>${nx ? `${nx.need - after} more to ${nx.label}` : 'Every prize collected'}</span></div>
+    <div class="prog"><i style="width:${(p0 * 100).toFixed(1)}%"></i></div>
+    ${unl}${note}
+    <div class="trow">${next}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
-  const nx = $('#oNext'); if (nx) { nx.addEventListener('click', () => { SFX.tap(); startLevel(G.i + 1); }); setTimeout(() => nx.focus({ preventScroll: true }), 50); }
+  const bar = $('#panel .prog i'); requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = (Math.min(1, p1) * 100).toFixed(1) + '%'; }));
+  const g0 = G;
+  if (gain) { let v = before; const tk = setInterval(() => { if (G !== g0 || v >= after) return clearInterval(tk); v++; const o = $('#oTot'); if (o) o.textContent = v; tone(700 + (v - before) * 60, .06, 'sine', .08); }, 160); }
+  if (unl) setTimeout(() => { if (G === g0) SFX.unlock(); }, 1100);
+  paintHats($('#panel'));
+  $('#panel').querySelectorAll('[data-wear]').forEach(b => b.addEventListener('click', () => { save.hat = b.dataset.wear; persist(); SFX.dye(); $('#panel').querySelectorAll('[data-wear]').forEach(x => x.textContent = x === b ? 'Wearing' : 'Wear it'); }));
+  const nb = $('#oNext'); if (nb) { nb.addEventListener('click', () => { SFX.tap(); startLevel(ni); }); setTimeout(() => nb.focus({ preventScroll: true }), 50); }
   const sl = $('#oSel'); if (sl) sl.addEventListener('click', () => { SFX.tap(); show('select'); });
   $('#oAgain').addEventListener('click', restart);
 }
@@ -570,6 +695,68 @@ function drawCritter(k, t) {
   c.lineWidth = R * .08;
   if (q.moving || falling) { c.fillStyle = '#1b2230'; c.beginPath(); c.ellipse(lx, R * .2 + ly, R * .08, R * .1, 0, 0, 7); c.fill(); }
   else { c.beginPath(); c.arc(lx, R * .1 + ly, R * (happy ? .14 : .08), .2, Math.PI - .2); c.stroke(); }
+  if (save.hat) drawHat(c, R, save.hat);
+  c.restore();
+}
+
+/* ---------- hats ---------- */
+function drawHat(c, R, id) {
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  if (id === 'scarf') {
+    c.fillStyle = '#25a896'; c.beginPath(); c.moveTo(R * .3, R * .5); c.lineTo(R * .62, R * .48); c.lineTo(R * .74, R * 1.02); c.lineTo(R * .42, R * 1.04); c.closePath(); c.fill();
+    c.fillStyle = '#2fc2ad'; c.beginPath(); c.ellipse(0, R * .45, R * .95, R * .16, 0, 0, 7); c.fill();
+    c.save(); c.beginPath(); c.ellipse(0, R * .45, R * .95, R * .16, 0, 0, 7); c.clip(); c.fillStyle = 'rgba(255,255,255,.85)';
+    [-.55, -.1, .35, .8].forEach(x => c.fillRect(x * R, R * .25, R * .14, R * .45)); c.restore();
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(R * .43, R * .7, R * .27, R * .1);
+  } else if (id === 'muffs') {
+    c.strokeStyle = '#d9457a'; c.lineWidth = R * .14; c.beginPath(); c.arc(0, -R * .1, R * .98, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+    [-1, 1].forEach(sd => { c.fillStyle = '#ff7aa8'; c.beginPath(); c.arc(sd * R * .92, -R * .12, R * .3, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(sd * R * .92 - R * .08, -R * .2, R * .1, 0, 7); c.fill(); });
+  } else if (id === 'bobble') {
+    c.fillStyle = '#4d8ef0'; c.beginPath(); c.arc(0, -R * .62, R * .64, Math.PI, 0); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = R * .08; [-.3, 0, .3].forEach(x => { c.beginPath(); c.moveTo(x * R, -R * .66); c.lineTo(x * R * 1.2, -R * 1.12); c.stroke(); });
+    c.fillStyle = '#ffffff'; rr(c, -R * .72, -R * .74, R * 1.44, R * .28, R * .13); c.fill();
+    c.beginPath(); c.arc(0, -R * 1.3, R * .21, 0, 7); c.fill();
+  } else if (id === 'flower') {
+    c.translate(R * .5, -R * .78);
+    c.fillStyle = '#4cbf6a'; c.beginPath(); c.ellipse(-R * .3, R * .14, R * .2, R * .09, .5, 0, 7); c.fill();
+    c.fillStyle = '#ff8fbd'; for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - .3; c.beginPath(); c.arc(Math.cos(a) * R * .2, Math.sin(a) * R * .2, R * .16, 0, 7); c.fill(); }
+    c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, 0, R * .12, 0, 7); c.fill();
+  } else if (id === 'party') {
+    c.translate(R * .12, -R * .8); c.rotate(.2);
+    const cone = () => { c.beginPath(); c.moveTo(-R * .42, R * .16); c.lineTo(R * .42, R * .16); c.lineTo(0, -R * .86); c.closePath(); };
+    c.fillStyle = '#3cc9f0'; cone(); c.fill();
+    c.save(); cone(); c.clip(); c.fillStyle = '#ff5fa2'; [-.62, -.22].forEach(y => c.fillRect(-R, y * R, R * 2, R * .18)); c.restore();
+    c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, -R * .86, R * .15, 0, 7); c.fill();
+  } else if (id === 'top') {
+    c.fillStyle = '#22262f'; c.beginPath(); c.ellipse(0, -R * .78, R * .66, R * .14, 0, 0, 7); c.fill();
+    rr(c, -R * .4, -R * 1.52, R * .8, R * .78, R * .1); c.fill();
+    c.fillStyle = '#e04848'; c.fillRect(-R * .4, -R * .98, R * .8, R * .15);
+    c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(-R * .3, -R * 1.45, R * .1, R * .45);
+  } else if (id === 'crown') {
+    c.fillStyle = '#c8f1ff'; c.strokeStyle = '#4fb0dc'; c.lineWidth = R * .07;
+    c.beginPath(); c.moveTo(-R * .55, -R * .72); c.lineTo(-R * .6, -R * 1.22); c.lineTo(-R * .3, -R * 1.0); c.lineTo(0, -R * 1.34); c.lineTo(R * .3, -R * 1.0); c.lineTo(R * .6, -R * 1.22); c.lineTo(R * .55, -R * .72); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ff6b9e'; c.beginPath(); c.arc(0, -R * .9, R * .1, 0, 7); c.fill();
+    c.fillStyle = '#8d5cf0'; [-1, 1].forEach(sd => { c.beginPath(); c.arc(sd * R * .32, -R * .84, R * .07, 0, 7); c.fill(); });
+  }
+  c.restore();
+}
+// a still Slipkin for previews and the title
+function buddy(c, x, y, R, k, hat, dir) {
+  const col = COL[k];
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(20,60,90,.18)'; c.beginPath(); c.ellipse(0, R * 1.05, R * 1.1, R * .25, 0, 0, 7); c.fill();
+  c.fillStyle = col.d; c.beginPath(); c.ellipse(-R * .45, R * .86, R * .28, R * .17, 0, 0, 7); c.ellipse(R * .45, R * .86, R * .28, R * .17, 0, 0, 7); c.fill();
+  c.beginPath(); c.arc(0, R * .06, R, 0, 7); c.fill();
+  c.fillStyle = col.b; c.beginPath(); c.arc(0, 0, R * .97, 0, 7);
+  for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * .45; c.moveTo(Math.cos(a) * R * .9, Math.sin(a) * R * .9); c.arc(Math.cos(a) * R * .92, Math.sin(a) * R * .92, R * .2, 0, 7); }
+  c.fill();
+  c.fillStyle = col.l; c.globalAlpha = .7; c.beginPath(); c.ellipse(-R * .38, -R * .42, R * .3, R * .18, -.6, 0, 7); c.fill(); c.globalAlpha = 1;
+  const lx = (dir || 0) * R * .16;
+  [-1, 1].forEach(sd => { const ex = sd * R * .34 + lx; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, -R * .1, R * .19, R * .23, 0, 0, 7); c.fill(); c.fillStyle = '#1b2230'; c.beginPath(); c.arc(ex + (dir || 0) * R * .07, -R * .08, R * .11, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(ex - R * .04, -R * .13, R * .04, 0, 7); c.fill(); });
+  c.fillStyle = 'rgba(255,120,140,.45)'; c.beginPath(); c.ellipse(-R * .58 + lx, R * .14, R * .13, R * .08, 0, 0, 7); c.ellipse(R * .58 + lx, R * .14, R * .13, R * .08, 0, 0, 7); c.fill();
+  if (dir) { c.fillStyle = '#1b2230'; c.beginPath(); c.ellipse(lx, R * .22, R * .08, R * .1, 0, 0, 7); c.fill(); }
+  else { c.strokeStyle = '#1b2230'; c.lineWidth = R * .08; c.lineCap = 'round'; c.beginPath(); c.arc(0, R * .1, R * .14, .2, Math.PI - .2); c.stroke(); }
+  if (hat) drawHat(c, R, hat);
   c.restore();
 }
 
@@ -679,14 +866,9 @@ function drawScene(t) {
   [[0, .3, .64, 1], [1, .62, .76, -1], [2, .45, .88, 1]].forEach(([k, fx, fy, dir], i) => {
     const sp = 12000 + i * 2600, ph = ((t + i * 4100) % sp) / sp, x = dir > 0 ? -s + ph * (W + 2 * s) : W + s - ph * (W + 2 * s), y = H * fy;
     const col = COL[k], R = s * .33 * (1 + i * .12);
-    c.fillStyle = 'rgba(20,60,90,.18)'; c.beginPath(); c.ellipse(x, y + R * 1.05, R * 1.1, R * .25, 0, 0, 7); c.fill();
     c.fillStyle = col.l; for (let j = 1; j < 4; j++) { c.globalAlpha = .25 / j; c.beginPath(); c.arc(x - dir * R * .6 * j, y, R * (1 - j * .15), 0, 7); c.fill(); }
     c.globalAlpha = 1;
-    c.fillStyle = col.d; c.beginPath(); c.arc(x, y + R * .06, R, 0, 7); c.fill();
-    c.fillStyle = col.b; c.beginPath(); c.arc(x, y, R * .97, 0, 7); c.fill();
-    c.fillStyle = col.l; c.globalAlpha = .7; c.beginPath(); c.ellipse(x - R * .38, y - R * .42, R * .3, R * .18, -.6, 0, 7); c.fill(); c.globalAlpha = 1;
-    [-1, 1].forEach(sd => { const ex = x + sd * R * .34 + dir * R * .16; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, y - R * .1, R * .2, R * .24, 0, 0, 7); c.fill(); c.fillStyle = '#1b2230'; c.beginPath(); c.arc(ex + dir * R * .07, y - R * .1, R * .11, 0, 7); c.fill(); });
-    c.fillStyle = '#1b2230'; c.beginPath(); c.ellipse(x + dir * R * .16, y + R * .22, R * .08, R * .1, 0, 0, 7); c.fill();
+    buddy(c, x, y, R, k, save.hat, dir);
   });
   // snowfall
   if (flakes.length < 70) flakes.push({ x: Math.random() * W, y: -5, v: .3 + Math.random() * .8, r: 1 + Math.random() * 2.4, w: Math.random() * 6 });
@@ -694,10 +876,13 @@ function drawScene(t) {
   flakes = flakes.filter(f => { f.y += f.v * (reduce ? 0 : 1); f.x += Math.sin(t / 900 + f.w) * .3; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); return f.y < H + 5; });
 }
 
+window.slipkins = { total, unlocked, worldOpen };
 /* ---------- boot ---------- */
 function boot(d) {
   if (d && d.save && d.save.stars) { save = Object.assign(save, d.save); persist(); paintSnd(); }
   if (d && d.screen === 'game' && LEVELS[d.lv] && unlocked(d.lv)) startLevel(d.lv);
+  else if (d && (d.screen === 'select' || d.screen === 'wardrobe')) show(d.screen);
+  else show('title');
   requestAnimationFrame(frame);
 }
 try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ save, screen, lv: G ? G.i : 0 })); } catch (e) {}
