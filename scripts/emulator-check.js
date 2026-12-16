@@ -43,7 +43,8 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
 
 (async () => {
   adb('install', '-r', 'slipkins-debug.apk');
-  say('installed ' + ((adb('shell', 'dumpsys', 'package', APP).match(/versionName=\S+/) || ['?'])[0]));
+  const vName = ((adb('shell', 'dumpsys', 'package', APP).match(/versionName=(\S+)/) || [0, '?'])[1]);
+  say('installed versionName=' + vName);
   say('WebView: ' + ((adb('shell', 'dumpsys', 'webviewupdate').match(/Current WebView package \(name, version\): \(([^)]*)\)/) || [0, '?'])[1]));
   adb('shell', 'pm', 'clear', APP);
   adb('logcat', '-c');
@@ -52,7 +53,7 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   shot('1-title');
   ok(await ev("!document.getElementById('title').hidden"), 'title screen shows');
   const ver = await ev("document.querySelector('#tVer') && document.querySelector('#tVer').textContent");
-  ok(/v3\.8/.test(ver || ''), 'version on the title screen: ' + ver);
+  ok((ver || '').trim() === 'v' + vName, 'version on the title screen matches the app (' + ver + ' vs ' + vName + ')');
   ok(await ev("getComputedStyle(document.body).fontFamily.length > 0 && document.fonts.check('600 20px Fredoka')"), 'bundled Fredoka font loads');
 
   // Play: level 1 is a lesson that needs one swipe up. Use a real swipe on the screen.
