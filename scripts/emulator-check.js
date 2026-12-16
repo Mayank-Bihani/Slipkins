@@ -16,7 +16,11 @@ const done = () => { fs.writeFileSync(`${OUT}/log.txt`, lines.join('\n') + '\n')
 
 async function devtools() {
   let sock = null;
-  for (let t = 0; t < 20 && !sock; t++) { sock = (adb('shell', 'cat', '/proc/net/unix').match(/webview_devtools_remote_\d+/) || [])[0]; if (!sock) await sleep(1000); }
+  for (let t = 0; t < 20 && !sock; t++) {
+    const pid = adb('shell', 'pidof', APP).trim().split(/\s+/)[0];
+    if (pid && adb('shell', 'cat', '/proc/net/unix').includes('webview_devtools_remote_' + pid)) sock = 'webview_devtools_remote_' + pid;
+    if (!sock) await sleep(1000);
+  }
   if (!sock) throw new Error('no WebView DevTools socket');
   try { adb('forward', '--remove', 'tcp:9222'); } catch (e) {}
   adb('forward', 'tcp:9222', 'localabstract:' + sock);
@@ -83,6 +87,13 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   ok(await ev("document.querySelectorAll('.lvb.hard').length") === 6, 'map shows 6 HARD levels');
   ok(await ev("document.querySelectorAll('#worlds .world').length") === 6, 'map shows 6 worlds');
   shot('5-map');
+  if (!(await ev("document.getElementById('ov').hidden"))) { // the one-time starter offer may be showing over the map
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1200);
+    ok(await ev("document.getElementById('ov').hidden && !document.getElementById('map').hidden"), 'back button closes the offer and stays on the map');
+  }
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1200);
+  ok(await ev("!document.getElementById('title').hidden"), 'back button on the map goes to the home screen');
+  ok(adb('shell', 'pidof', APP).trim() !== '', 'app is still open after the back presses');
 
   // Saves survive closing the app
   const stars = await ev('window.slipkins.total()');

@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     /** Back button: game -> level select -> title -> leave the app; hats go back to where they were opened from. */
     private static final String BACK_JS =
             "(function(){"
+            // The game's own back step: closes a panel, leaves a level for the map, or goes home.
+            + "if(window.slipkins&&window.slipkins.back){return !!window.slipkins.back();}"
             + "function vis(id){var e=document.getElementById(id);return e&&!e.hidden;}"
             + "if(vis('game')){document.getElementById('gMenu').click();return true;}"
             + "if(vis('wardrobe')){document.getElementById('wBack').click();return true;}"
