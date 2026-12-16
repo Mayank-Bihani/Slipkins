@@ -5,7 +5,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const APP = 'com.mayankbihani.slipkins', OUT = 'emulator-check';
 fs.mkdirSync(OUT, { recursive: true });
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 256 << 20 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const lines = [];
 const say = s => { console.log(s); lines.push(s); };
