@@ -83,9 +83,9 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1500);
   ok(await ev("!document.getElementById('map').hidden"), 'back button goes to the worlds map');
   const sum = await ev("document.getElementById('mapSum').textContent");
-  ok(/of 90 solved/.test(sum), 'map counts 90 levels: ' + sum);
-  ok(await ev("document.querySelectorAll('.lvb.hard').length") === 6, 'map shows 6 HARD levels');
-  ok(await ev("document.querySelectorAll('#worlds .world').length") === 6, 'map shows 6 worlds');
+  ok(/of 180 solved/.test(sum), 'map counts 180 levels: ' + sum);
+  ok(await ev("document.querySelectorAll('.lvb.hard').length") === 18, 'map shows 18 HARD levels');
+  ok(await ev("document.querySelectorAll('#worlds .world').length") === 12, 'map shows 12 worlds');
   shot('5-map');
   if (!(await ev("document.getElementById('ov').hidden"))) { // the one-time starter offer may be showing over the map
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1200);

@@ -9,7 +9,7 @@ const out = LV.map((L, i) => {
   if (!L.g.every(r => r.length === W)) { console.log('ragged', i); ok = false; }
   if (!L.id || ids.has(L.id)) { console.log('missing or repeated id', i); ok = false; }
   ids.add(L.id);
-  if (![0, 1, 2, 3, 4, 5].includes(L.w)) { console.log('bad world', i); ok = false; }
+  if (!(Number.isInteger(L.w) && L.w >= 0 && L.w <= 11)) { console.log('bad world', i); ok = false; }
   const s = E.solve(L.g, L.cr);
   console.log(String(i + 1).padStart(2), L.n.padEnd(16), 'w' + (L.w + 1), 'len', s.len, s.sol, 'states', s.states, 'dead', s.dead);
   if (s.len < 1) { ok = false; console.log('  UNSOLVABLE'); }

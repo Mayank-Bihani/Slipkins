@@ -2,9 +2,9 @@
 
 An ice-sliding puzzle game. Every swipe sends all the critters gliding across the frozen lake at once until a rock, the edge or another critter stops them. Land each one on the nest of its own colour.
 
-90 levels in six worlds of 15 bring in rocks, holes, snowdrifts, berry dye and a third critter. Each level has a par worked out by a solver, and you earn 1 to 3 stars depending on how close you get to it. Six levels are marked hard.
+180 levels in twelve worlds of 15 bring in rocks, holes, snowdrifts, berry dye and a third critter, then ice arrows, portals, cracked ice, buttons and gates, and ice blocks you can push, with a final world that mixes them. Each level has a par worked out by a solver, and you earn 1 to 3 stars depending on how close you get to it. 18 levels are marked hard.
 
-- **Worlds:** Frosty Shallows is open from the start. Thin Ice opens at 30 stars, Berry Hollow at 60, Glacier Gorge at 90, Aurora Fields at 120 and Summit Storm at 150. A world can also be opened early with coins.
+- **Worlds:** Frosty Shallows is open from the start. Thin Ice opens at 30 stars, Berry Hollow at 60, Glacier Gorge at 90, Aurora Fields at 120, Summit Storm at 150, Windy Pass at 180, Portal Peaks at 210, Crackle Lake at 240, Gatehouse at 270, Ice Quarry at 300 and Frost Crown at 330. A world can also be opened early with coins.
 - **First minutes:** the first three levels are short lessons with a pointer, and Coins, Daily and the Shop unlock one at a time over the first six levels.
 - **Coins and rewards:** coins for every clear and new star, a star chest every 15 stars, a 3-level win streak (coins and a free hint), daily quests, a 7-day gift and the Daily Glide puzzle with its own streak.
 - **Hats and trails:** star hats unlock as your star total grows, more hats and trails are bought with coins.
