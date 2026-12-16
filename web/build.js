@@ -9,7 +9,7 @@ const out = LV.map((L, i) => {
   if (!L.g.every(r => r.length === W)) { console.log('ragged', i); ok = false; }
   if (!L.id || ids.has(L.id)) { console.log('missing or repeated id', i); ok = false; }
   ids.add(L.id);
-  if (![0, 1, 2].includes(L.w)) { console.log('bad world', i); ok = false; }
+  if (![0, 1, 2, 3, 4, 5].includes(L.w)) { console.log('bad world', i); ok = false; }
   const s = E.solve(L.g, L.cr);
   console.log(String(i + 1).padStart(2), L.n.padEnd(16), 'w' + (L.w + 1), 'len', s.len, s.sol, 'states', s.states, 'dead', s.dead);
   if (s.len < 1) { ok = false; console.log('  UNSOLVABLE'); }
@@ -18,6 +18,7 @@ const out = LV.map((L, i) => {
   if (!E.won(L.g, cr)) { ok = false; console.log('  replay failed'); }
   const o = { id: L.id, w: L.w, n: L.n, tip: L.tip, g: L.g, cr: L.cr, par: s.len };
   if (L.demo) o.demo = s.sol[0];
+  if (L.hard) o.hard = true;
   return o;
 });
 if (!ok) { console.log('BUILD FAILED'); process.exit(1); }

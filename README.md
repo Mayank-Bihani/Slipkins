@@ -2,17 +2,22 @@
 
 An ice-sliding puzzle game. Every swipe sends all the critters gliding across the frozen lake at once until a rock, the edge or another critter stops them. Land each one on the nest of its own colour.
 
-45 levels in three worlds of 15 bring in rocks, holes, snowdrifts, berry dye and a third critter. Each level has a par worked out by a solver, and you earn 1 to 3 stars depending on how close you get to it.
+90 levels in six worlds of 15 bring in rocks, holes, snowdrifts, berry dye and a third critter. Each level has a par worked out by a solver, and you earn 1 to 3 stars depending on how close you get to it. Six levels are marked hard.
 
-- **Worlds:** Frosty Shallows is open from the start, Thin Ice opens at 30 stars and Berry Hollow at 60.
-- **Hats:** seven hats unlock as your star total grows, and every Slipkin can wear the one you pick on the Hats screen.
-- **Saved on the device:** stars, opened worlds, the chosen hat and the mute setting.
+- **Worlds:** Frosty Shallows is open from the start. Thin Ice opens at 30 stars, Berry Hollow at 60, Glacier Gorge at 90, Aurora Fields at 120 and Summit Storm at 150. A world can also be opened early with coins.
+- **First minutes:** the first three levels are short lessons with a pointer, and Coins, Daily and the Shop unlock one at a time over the first six levels.
+- **Coins and rewards:** coins for every clear and new star, a star chest every 15 stars, a 3-level win streak (coins and a free hint), daily quests, a 7-day gift and the Daily Glide puzzle with its own streak.
+- **Hats and trails:** star hats unlock as your star total grows, more hats and trails are bought with coins.
+- **Shop and ads are demos:** the in-app purchases and ads are clearly labelled mocks. Nothing is charged and no ad network is used.
+- **Saved on the device:** stars, coins, opened worlds, hats, trails, streaks and settings.
+
+The version number shows on the title screen and in the pause menu.
 
 ## What's here
 
 | Folder | What it is |
 | --- | --- |
-| `web/` | The game itself: `engine.js` (slide rules and solver), `levels.js` (level layouts, each with its world and a fixed id that its saved stars are kept under), `page.html` (UI, drawing, sound, input), `gen.js` (level generator used while designing), `build.js` (solves every level, sets par, writes `slipkins.html`). `fonts/` holds the bundled Fredoka and Nunito fonts (SIL Open Font License). |
+| `web/` | The game itself: `engine.js` (slide rules and solver), `levels.js` (level layouts, each with its world, a fixed id that its saved stars are kept under, and an optional hard flag), `page.html` (UI, drawing, sound, input, economy and the demo shop), `gen.js` (level generator used while designing), `build.js` (solves every level, sets par, writes `slipkins.html`). `fonts/` holds the bundled Fredoka and Nunito fonts (SIL Open Font License). |
 | `android/` | Android app that runs the game offline in a WebView, portrait only. |
 | `scripts/build-android-web.js` | Builds the game and copies an offline copy (bundled fonts, no network) into `android/app/src/main/assets/www/`. |
 | `.github/workflows/android.yml` | Builds the debug APK on every push to `main`. |
