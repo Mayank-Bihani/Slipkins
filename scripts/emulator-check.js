@@ -32,7 +32,7 @@ async function devtools() {
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } };
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async x => { const m = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (m.result.exceptionDetails) throw new Error(x + ': ' + JSON.stringify(m.result.exceptionDetails)); return m.result.result.value; };
-  return { ws, ev };
+  return { ws, ev, send };
 }
 async function launch() {
   adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity');
@@ -48,7 +48,7 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   say('WebView: ' + ((adb('shell', 'dumpsys', 'webviewupdate').match(/Current WebView package \(name, version\): \(([^)]*)\)/) || [0, '?'])[1]));
   adb('shell', 'pm', 'clear', APP);
   adb('logcat', '-c');
-  let { ws, ev } = await launch();
+  let { ws, ev, send } = await launch();
   ok(adb('shell', 'pidof', APP).trim() !== '', 'app starts and keeps running');
   shot('1-title');
   ok(await ev("!document.getElementById('title').hidden"), 'title screen shows');
@@ -80,6 +80,23 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   ok(await ev("!!document.querySelector('#panel .wrun')"), 'level complete screen shows the win streak');
   ok(await ev("window.slipkins.save.coins > 100"), 'coins earned: ' + await ev('window.slipkins.save.coins'));
 
+  // The Next level button must be on screen without scrolling, on this phone and at iPhone size inside the Claude app
+  const nextOnScreen = "(() => { const b = document.getElementById('oNext'); if (!b) return 'no button'; const r = b.getBoundingClientRect(), h = innerHeight; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= h && (t === b || b.contains(t)) ? 'ok' : 'top ' + Math.round(r.top) + ' bottom ' + Math.round(r.bottom) + ' screen ' + h; })()";
+  ok(await ev(nextOnScreen) === 'ok', 'Next level button is on screen on the win screen: ' + await ev(nextOnScreen));
+  for (const [wd, ht] of [[390, 664], [375, 560]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: wd, height: ht, deviceScaleFactor: 3, mobile: true });
+    await sleep(600);
+    // make the win screen as tall as it gets: a world opening, a new hat and a feature unlock on top of the bars
+    await ev("(() => { const p = document.getElementById('panel'), row = p.querySelector('.trow'); if (!p.querySelector('.unl.xtra')) for (let k = 0; k < 3; k++) { const u = document.createElement('div'); u.className = 'unl xtra'; u.innerHTML = '<div class=\"wnum\" style=\"background:#cf3c55\">' + (k + 6) + '</div><div><b>Summit Storm is open</b><span>Three Slipkins and every trick at once.</span></div>'; p.insertBefore(u, row); } return 1; })()");
+    await sleep(400);
+    ok(await ev(nextOnScreen) === 'ok', `Next level button is on screen at ${wd}x${ht} with a very tall win screen: ` + await ev(nextOnScreen));
+    ok(await ev("(() => { const n = document.querySelector('#panel .unl.xtra .wnum').getBoundingClientRect(); return Math.abs(n.width - n.height) < 2; })()"), `world badge stays round at ${wd}x${ht}`);
+    const pic = await send('Page.captureScreenshot', { format: 'png' });
+    if (pic.result && pic.result.data) fs.writeFileSync(`${OUT}/4b-win-${wd}x${ht}.png`, Buffer.from(pic.result.data, 'base64'));
+  }
+  await ev("document.querySelectorAll('#panel .unl.xtra').forEach(u => u.remove()), 1");
+  await send('Emulation.clearDeviceMetricsOverride'); await sleep(600);
+
   // Phone back button: level complete -> map
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1500);
   ok(await ev("!document.getElementById('map').hidden"), 'back button goes to the worlds map');
@@ -99,7 +116,7 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   // Saves survive closing the app
   const stars = await ev('window.slipkins.total()');
   ws.close(); adb('shell', 'am', 'force-stop', APP); await sleep(1500);
-  ({ ws, ev } = await launch());
+  ({ ws, ev, send } = await launch());
   ok(await ev('window.slipkins.total()') === stars && stars >= 6, `stars kept after the app is closed and opened again (${stars})`);
   shot('6-relaunch');
 

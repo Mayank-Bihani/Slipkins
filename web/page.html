@@ -248,10 +248,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #moves span{font-size:13px;color:var(--ink2)}
 /* overlays */
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,30,50,.42);padding:20px;animation:fade .25s ease-out;z-index:20}
-.panel{position:relative;background:var(--card);border-radius:28px;padding:24px 20px 20px;width:min(370px,100%);max-height:100%;overflow-y:auto;text-align:center;box-shadow:0 18px 50px rgba(0,20,40,.35);animation:rise .38s cubic-bezier(.2,1.4,.4,1)}
+.panel{position:relative;background:var(--card);border-radius:28px;padding:24px 20px 20px;width:min(370px,100%);max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;text-align:center;box-shadow:0 18px 50px rgba(0,20,40,.35);animation:rise .38s cubic-bezier(.2,1.4,.4,1)}
 .panel h2{margin:0;font-size:32px;font-weight:600;line-height:1.05}
 .panel p{margin:8px 0 12px;color:var(--ink2)}
 .panel .trow{margin-top:14px;flex-direction:column;align-items:stretch;gap:10px}
+.panel .trow.stick{position:sticky;bottom:-20px;z-index:3;margin:12px -20px -20px;padding:12px 16px 16px;background:var(--card);border-radius:0 0 28px 28px;flex-direction:row;flex-wrap:nowrap;gap:10px;box-shadow:0 -12px 14px -12px rgba(0,20,40,.35)}
+.panel .trow.stick .pill{flex:1.35 1 0;min-width:0;padding:0 10px;font-size:17px;line-height:1.1}.panel .trow.stick .pill.alt{flex:1 1 0;font-size:15px}
 .panel .pnote{font-size:13px;color:var(--ink2);margin:10px 0 0}
 .stars{display:flex;justify-content:center;gap:6px;margin:12px 0 2px}
 .stars svg{width:56px;height:56px;transform:scale(0)}
@@ -262,7 +264,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 .earn .tot{border-top:1px solid light-dark(rgba(15,42,68,.12),rgba(255,255,255,.12));padding-top:6px;margin-top:2px;font:600 20px Fredoka,sans-serif;align-items:center}
 .earn .tot span{display:inline-flex;align-items:center;gap:5px}
 .unl{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:18px;padding:8px 10px;margin:10px 0 0;text-align:left;animation:rise .45s cubic-bezier(.2,1.4,.4,1) both}
-.unl canvas{width:56px;height:56px;flex:none}.unl .wnum{width:44px;height:44px;margin:0 6px}
+.unl canvas{width:56px;height:56px;flex:none}.unl .wnum{width:44px;height:44px;margin:0 6px;flex:none}
 .unl div{flex:1;line-height:1.2}.unl div b{display:block;font-family:Fredoka,ui-rounded,sans-serif;font-weight:600;font-size:17px}.unl div span{font-size:14px;color:var(--ink2)}
 .unl svg.box{width:44px;height:44px;flex:none}
 #ad{position:fixed;inset:0;z-index:40;background:#081420;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -379,7 +381,7 @@ const COL = [
 ];
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const VERSION = 'v3.9'; // keep in step with the Slipkins changelog doc
+const VERSION = 'v3.10'; // keep in step with the Slipkins changelog doc
 
 /* ---------- worlds, hats, trails ---------- */
 const WORLDS = [
@@ -1363,7 +1365,7 @@ function nextGoal(n) {
 // Short bars on the win screen: star chest, next star hat (or next trail by coins), next world.
 function winBars(before, after) {
   const rows = [], ce = ECON.chestEvery, cb = Math.max(0, before - save.chests * ce), ca = after - save.chests * ce;
-  rows.push({ k: 'chest', ic: CHEST(false), t: ca >= ce ? 'Star chest is full' : 'Star chest', v: Math.min(ca, ce) + '/' + ce, a: Math.min(1, cb / ce), b: Math.min(1, ca / ce) });
+  rows.push({ k: 'chest', ic: CHEST(false), t: ca >= ce ? 'Star chest is full' : 'Star chest', v: ca >= ce ? 'open on the map' : Math.min(ca, ce) + '/' + ce, a: Math.min(1, cb / ce), b: Math.min(1, ca / ce) });
   const sh = HATS.filter(h => h.need != null), h = sh.find(x => x.need > after);
   if (h) { const lo = sh.filter(x => x.need <= after).reduce((m, x) => Math.max(m, x.need), 0); rows.push({ k: 'hat', hat: h.id, t: 'Next hat: ' + h.name, v: after + '/' + h.need, a: Math.max(0, before - lo) / (h.need - lo), b: (after - lo) / (h.need - lo) }); }
   else { const tr = TRAILS.find(x => x.price && !save.trails.includes(x.id)); if (tr) rows.push({ k: 'trail', ic: COIN, t: 'Next trail: ' + tr.name, v: Math.min(save.coins, tr.price) + '/' + tr.price, a: Math.min(1, Math.max(0, save.coins - G.win.coins) / tr.price), b: Math.min(1, save.coins / tr.price), coin: 1 }); }
@@ -1387,7 +1389,7 @@ function showWin() {
   const chestNew = Math.floor(after / ECON.chestEvery) > Math.floor(before / ECON.chestEvery);
   let unl = newWorlds.map(w => `<div class="unl"><div class="wnum" style="background:${WORLDS[w].col}">${w + 1}</div><div><b>${WORLDS[w].name} is open</b><span>${WORLDS[w].blurb}</span></div></div>`).join('');
   unl += newHats.map(h => `<div class="unl"><canvas data-hat="${h.id}"></canvas><div><b>New: ${h.name}</b><span>Every Slipkin can wear it.</span></div><button class="pill sm" data-wear="${h.id}">Wear it</button></div>`).join('');
-  if (chestNew) unl += `<div class="unl">${CHEST(false)}<div><b>Star chest is full</b><span>Open it on the Worlds map.</span></div></div>`;
+  if (chestNew && (L.daily || G.lesson)) unl += `<div class="unl">${CHEST(false)}<div><b>Star chest is full</b><span>Open it on the Worlds map.</span></div></div>`;
   unl += (wi.feats || []).map(f => `<div class="unl"><div class="wnum" style="background:var(--accent,#2d8cff)">${f === 'coins' ? COIN : f === 'daily' ? '&#9728;' : '&#9733;'}</div><div><b>New: ${UNLOCK[f].name}</b><span>${UNLOCK[f].line}</span></div></div>`).join('');
   const showC = feat('coins'), les = G.lesson;
   let next, note = '';
@@ -1403,7 +1405,7 @@ function showWin() {
     ${!L.daily && !les ? winBars(before, after) : ''}
     ${coins >= 10 && showC && !les ? `<button class="pill ad" id="oDbl" style="width:100%;margin-top:8px">${ADI} Watch ad: double to ${camt(coins * 2)}</button>` : ''}
     ${unl}${note}
-    <div class="trow">${next}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+    <div class="trow stick">${next}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
   $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.35 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
   const g0 = G; let shown = 0;
