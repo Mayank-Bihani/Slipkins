@@ -1,5 +1,6 @@
 package com.mayankbihani.slipkins;
 
+import android.content.pm.ApplicationInfo;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.res.Configuration;
@@ -60,6 +61,8 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.bg));
 
+        // Debug builds only: lets the emulator check (scripts/emulator-check.js) read the page over DevTools.
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.bg));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
