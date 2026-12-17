@@ -56,5 +56,4 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-config'
     // Google Mobile Ads (AdMob). Uses Google's test ad units until an ad network is chosen.
-    implementation 'com.google.android.gms:play-services-ads:25.4.0'
 }

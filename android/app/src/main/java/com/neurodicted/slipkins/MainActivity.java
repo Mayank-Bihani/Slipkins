@@ -43,8 +43,9 @@ import java.util.Map;
  * between launches.
  *
  * Since v3.14 the page also talks to the app through window.SlipkinsNative (see Bridge below):
- * game events go to Firebase Analytics, page errors to Crashlytics, the game's ad spots show real
- * (Google test) ads, and the player can turn on a daily Daily Glide reminder.
+ * game events go to Firebase Analytics, page errors to Crashlytics, and the player can turn on a daily
+ * Daily Glide reminder. Ads stay the game's own demo ads until the ad setup is chosen: an ad manager can
+ * later add showAd(format, placement, id) and banner(...) to the bridge, and the game uses them when present.
  */
 public class MainActivity extends Activity {
 
@@ -66,7 +67,6 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private int nightMode;
-    private Ads ads;
     private int jsErrors;
     private static final int REQ_NOTIFY = 7;
 
@@ -115,8 +115,6 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
-        ads = new Ads(this, root, (id, shown, earned) ->
-                js("window.slipkins&&window.slipkins.adDone&&window.slipkins.adDone(" + id + "," + shown + "," + earned + ")"));
 
         applySystemBars();
         keepContentClearOfBars();
@@ -181,16 +179,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void logEvent(String name, String json) {
             Events.logJson(getApplicationContext(), name, json);
-        }
-
-        @JavascriptInterface
-        public void showAd(String kind, String place, int id) {
-            runOnUiThread(() -> { if (ads != null) ads.show(kind, place, id); });
-        }
-
-        @JavascriptInterface
-        public void banner(boolean on, double left, double top, double width, double height, double pageWidth) {
-            runOnUiThread(() -> { if (ads != null && web != null) ads.banner(on, top, height, pageWidth, web.getWidth()); });
         }
 
         /** "on", "blocked" (turned on but notifications are off in the phone settings) or "off". */
@@ -315,12 +303,10 @@ public class MainActivity extends Activity {
         super.onResume();
         web.onResume();
         web.resumeTimers();
-        if (ads != null) ads.resume();
     }
 
     @Override
     protected void onPause() {
-        if (ads != null) ads.pause();
         web.onPause();
         web.pauseTimers();
         super.onPause();
@@ -328,7 +314,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (ads != null) { ads.destroy(); ads = null; }
         if (web != null) {
             root.removeView(web);
             web.destroy();

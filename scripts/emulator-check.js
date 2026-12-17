@@ -25,7 +25,9 @@ async function devtools() {
   try { adb('forward', '--remove', 'tcp:9222'); } catch (e) {}
   adb('forward', 'tcp:9222', 'localabstract:' + sock);
   let pages = [];
-  for (let t = 0; t < 20 && !pages.length; t++) { try { pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter(p => p.type === 'page'); } catch (e) {} if (!pages.length) await sleep(1000); }
+  // only the game's own page: other WebViews (an ad SDK's, for one) can show up in the same app
+  for (let t = 0; t < 20 && !pages.length; t++) { try { pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter(p => p.type === 'page' && /appassets\.androidplatform\.net/.test(p.url)); } catch (e) {} if (!pages.length) await sleep(1000); }
+  if (!pages.length) throw new Error('the game page never showed up in DevTools');
   const ws = new WebSocket(pages[0].webSocketDebuggerUrl);
   const pagesInfo = JSON.stringify(pages.map(p => [p.url.slice(-40), p.title, p.attached, JSON.parse(p.description || '{}').visible]));
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
@@ -71,30 +73,6 @@ const tagLog = tag => adb('logcat', '-d', '-s', tag + ':*').split('\n').filter(l
 const events = () => tagLog('SlipkinsEvent').map(l => (l.match(/SlipkinsEvent: (\S+) ?(.*)$/) || [0, '', ''])).filter(m => m[1]).map(m => ({ name: m[1], p: m[2] }));
 const hasEvent = (n, re) => events().some(e => e.name === n && (!re || re.test(e.p)));
 const topActivity = () => { try { return adb('shell', 'dumpsys', 'activity', 'activities').split('\n').filter(l => /topResumedActivity|mResumedActivity/.test(l)).join(' '); } catch (e) { return ''; } };
-// Shows a full-screen Google test ad through the game, closes it with the back key, and reports what the game was told.
-async function fullscreenAd(ev, kind, label) {
-  const before = tagLog('SlipkinsAds').length;
-  await ev(`(() => { window.__adRes = 'none'; showAd(${JSON.stringify(kind)}, ${JSON.stringify(label)}, ok => window.__adRes = String(ok)); return 1; })()`);
-  let sawAd = false, rewardAt = 0;
-  const t0 = Date.now();
-  while (Date.now() - t0 < 90000) {
-    await sleep(3000);
-    const top = topActivity(), onAd = /AdActivity/.test(top);
-    if (onAd && !sawAd) { sawAd = true; shot(kind === 'rv' ? '8-rewarded-ad' : '9-interstitial-ad'); }
-    if (!rewardAt && hasEvent('ad_reward')) rewardAt = Date.now();
-    if (onAd) { // a rewarded test video has to play to the end before back closes it
-      const waited = Date.now() - t0;
-      if (kind !== 'rv' ? waited > 6000 : (rewardAt || waited > 45000)) adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-      continue;
-    }
-    if (!/MainActivity/.test(top)) continue;
-    await sleep(1500);
-    const r = await ev('window.__adRes');
-    if (r !== 'none') return { r, sawAd, log: tagLog('SlipkinsAds').slice(before).map(l => l.replace(/^.*SlipkinsAds: /, '')).join(' | ') };
-  }
-  return { r: 'none', sawAd, top: topActivity(), log: tagLog('SlipkinsAds').slice(before).map(l => l.replace(/^.*SlipkinsAds: /, '')).join(' | ') };
-}
-
 const KEYS = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
 const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number); adb('shell', 'input', 'swipe', String(w >> 1), String(Math.round(h * .6)), String(w >> 1), String(Math.round(h * .4)), '180'); };
 
@@ -226,7 +204,7 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   if (!(await ev('!!(window.slipkins.G)'))) { await ev("(() => { const b = document.querySelector('.lvb[data-i=\"6\"]'); b && b.click(); return 1; })()"); await sleep(1500); }
   { const sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol'); const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations on: ' + JSON.stringify(m)); ok(!m.err && m.slideFrames >= glideFrames(m), `a slide glides over its full length with animations on (${m.slideFrames} frames over ${m.slideMs} of ${m.plannedMs} ms at ${m.fps} fps)`); }
 
-  // v3.14: the app bridge, Firebase events in the debug log, Google test ads and the daily reminder
+  // v3.14: the app bridge, Firebase events in the debug log, the demo ads and the daily reminder
   ok(await ev("!!window.SlipkinsNative && document.documentElement.classList.contains('native')"), 'the game finds the app (window.SlipkinsNative)');
   await ev("(() => { closePanel(); G = null; save.coins = 5000; persist(); show('closet'); return 1; })()"); await sleep(1200);
   await ev("(() => { const b = [...document.querySelectorAll('#closetBody [data-h]')].find(b => { const h = HATS.find(x => x.id === b.dataset.h); return h && h.price; }); b.click(); return 1; })()"); await sleep(600);
@@ -244,25 +222,17 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   ok(hasEvent('cosmetic_buy', /kind=hat/) && hasEvent('spend_virtual_currency', /item_name=hat_/), 'buying a hat logs cosmetic_buy and coins spent');
   ok(hasEvent('cosmetic_buy', /kind=trail/), 'buying a trail logs cosmetic_buy');
 
-  // banner: the game's strip on the map gets a real Google test banner in the app
-  await ev("(() => { save.fast = true; persist(); closePanel(); show('map'); return 1; })()");
-  let banLog = [];
-  for (let t = 0; t < 25 && !banLog.some(l => /banner (loaded|failed)/.test(l)); t++) { await sleep(1000); banLog = tagLog('SlipkinsAds'); }
-  const banLine = banLog.filter(l => /banner/.test(l)).map(l => l.replace(/^.*SlipkinsAds: /, '')).join(' | ');
-  say('banner: ' + (banLine || 'nothing logged'));
-  ok(/banner (loaded|failed)/.test(banLine), 'the map asks for a test banner and it loads or fails without trouble: ' + banLine);
-  shot('7b-map-banner');
-  await ev("(() => { show('title'); return 1; })()"); await sleep(1000);
-
-  // rewarded and interstitial test ads: shown full screen, closed, and the game hears back exactly once
-  for (const [kind, label] of [['rv', 'ci test reward'], ['inter', 'between levels']]) {
-    const a = await fullscreenAd(ev, kind, label);
-    say(`${kind === 'rv' ? 'rewarded' : 'interstitial'} ad: ${a.sawAd ? 'shown' : 'not shown'}, game told ${a.r}; ${a.log}${a.top ? '; top ' + a.top : ''}`);
-    ok(a.r !== 'none', `${kind === 'rv' ? 'rewarded' : 'interstitial'} test ad: the game hears back after it is ${a.sawAd ? 'shown and closed' : 'unavailable'} (${a.r})`);
-    ok(adb('shell', 'pidof', APP).trim() !== '', 'app still running after the ' + (kind === 'rv' ? 'rewarded' : 'interstitial') + ' ad');
-    await ev("(() => { closePanel(); return 1; })()"); await sleep(800);
-  }
-  say('ad events: ' + events().filter(e => /^ad_/.test(e.name)).map(e => e.name + ' ' + e.p).join(' | '));
+  // ads: no ad network in the app yet (the ad setup is still being planned), so the game's own demo ads show
+  ok(await ev("!document.documentElement.classList.contains('nativeads') && !(window.SlipkinsNative.showAd)"), 'no ad SDK in the app: the game keeps its demo ads');
+  await ev("(() => { closePanel(); window.__adRes = 'none'; showAd('rv', 'ci test reward', ok => window.__adRes = String(ok)); return 1; })()"); await sleep(800);
+  ok(await ev("!document.getElementById('ad').hidden"), 'the demo rewarded ad shows inside the app');
+  shot('8-demo-ad');
+  await sleep(5800); await ev("(() => { const x = document.getElementById('adX'); x && x.click(); return 1; })()"); await sleep(1000);
+  ok(await ev("document.getElementById('ad').hidden && window.__adRes === 'true'"), 'the demo rewarded ad closes and pays its reward (' + await ev('window.__adRes') + ')');
+  await ev("(() => { save.fast = true; persist(); closePanel(); show('map'); return 1; })()"); await sleep(1200);
+  ok(await ev("!document.getElementById('banner').hidden && getComputedStyle(document.querySelector('#banner > *')).visibility !== 'hidden'"), 'the demo banner strip shows on the map');
+  shot('9-map-demo-banner');
+  await ev("(() => { save.fast = false; persist(); show('title'); return 1; })()"); await sleep(800);
 
   // daily reminder: the game asks once the Daily Glide was played; Android's permission is granted here as a tester would
   try { adb('shell', 'pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS'); } catch (e) { say('grant failed: ' + e.message.slice(0, 120)); }

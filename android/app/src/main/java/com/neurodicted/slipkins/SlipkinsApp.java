@@ -10,7 +10,7 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings;
 
 /**
- * Starts the app-wide services: notification channels, the ads SDK, Remote Config and the push token.
+ * Starts the app-wide services: notification channels, Remote Config and the push token.
  * Firebase itself (Analytics, Crashlytics) starts on its own from google-services.json.
  */
 public class SlipkinsApp extends Application {
@@ -23,7 +23,6 @@ public class SlipkinsApp extends Application {
     public void onCreate() {
         super.onCreate();
         createChannels();
-        Ads.init(this);
         startRemoteConfig();
         logPushToken();
         if (Reminder.isOn(this)) Reminder.schedule(this);
