@@ -51,12 +51,15 @@ final class Ads {
     private boolean interLoading, rvLoading, destroyed;
     private int interFails, rvFails;
     private int pendingRv; private String pendingRvPlace;
-    private final Runnable rvTimeout = () -> {
+    private final Runnable rvTimeout = this::rvTimedOut;
+
+    /** No rewarded ad arrived in time (or it failed to load): tell the game, once. */
+    private void rvTimedOut() {
         if (pendingRv == 0) return;
         int id = pendingRv; String place = pendingRvPlace; pendingRv = 0;
         Events.log(act, "ad_unavailable", Events.of("ad_type", "rewarded", "placement", place));
         answer.done(id, false, false);
-    };
+    }
     private AdView banner;
 
     static void init(Context c) {
