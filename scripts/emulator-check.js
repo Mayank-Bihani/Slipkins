@@ -42,8 +42,10 @@ async function launch() {
 
 // How moves animate in this WebView: frames per second, how many frames a slide lasts, the reduced-motion setting and any drawing error.
 const motionProbe = key => `new Promise(res => { const s = window.slipkins; let frames = 0, live = 0, first = -1, lastA = -1; const t0 = performance.now();
-  const f = () => { frames++; const tt = performance.now() - t0; if (s.G && s.G.anim) { live++; if (first < 0) first = tt; lastA = tt; } if (tt < 1000) requestAnimationFrame(f); else res(JSON.stringify({ fps: frames, slideFrames: live, slideMs: first < 0 ? 0 : Math.round(lastA - first), reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, trail: s.save.trail, err: window.__tickErr || '' })); };
+  const f = () => { frames++; const tt = performance.now() - t0; if (s.G && s.G.anim) { live++; if (first < 0) { first = tt; window.__end = s.G.anim.end; } lastA = tt; } if (tt < 1000) requestAnimationFrame(f); else res(JSON.stringify({ fps: frames, slideFrames: live, slideMs: first < 0 ? 0 : Math.round(lastA - first), plannedMs: window.__end || 0, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, trail: s.save.trail, err: window.__tickErr || '' })); };
   requestAnimationFrame(f); setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true })), 60); })`;
+// a slide that jumped shows 0 frames; one that glides shows about as many frames as fit in its planned length (the emulator draws slowly)
+const glideFrames = m => Math.max(1, Math.floor(m.plannedMs * m.fps / 1000) - 1);
 const KEYS = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
 const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number); adb('shell', 'input', 'swipe', String(w >> 1), String(Math.round(h * .6)), String(w >> 1), String(Math.round(h * .4)), '180'); };
 
@@ -81,7 +83,7 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   for (let k = 2; k <= 6; k++) {
     await ev("document.getElementById('oNext').click()"); await sleep(1200);
     let sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol');
-    if (k === 2) { const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations off: ' + JSON.stringify(m)); ok(!m.err, 'no drawing error while a Slipkin slides' + (m.err ? ': ' + m.err : '')); ok(m.slideFrames >= 6, `a slide is drawn over several frames with animations off (${m.slideFrames} frames, ${m.slideMs} ms)`); await sleep(1500); sol = sol.slice(1); }
+    if (k === 2) { const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations off: ' + JSON.stringify(m)); ok(!m.err, 'no drawing error while a Slipkin slides' + (m.err ? ': ' + m.err : '')); ok(m.slideFrames >= glideFrames(m), `a slide glides over its full length with animations off (${m.slideFrames} frames over ${m.slideMs} of ${m.plannedMs} ms at ${m.fps} fps)`); await sleep(1500); sol = sol.slice(1); }
     for (const d of sol) { await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify({ U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' }[d])}, bubbles: true }))`); await sleep(450); }
     await sleep(2200);
     ok(await ev(`window.slipkins.G.i === ${k - 1} && window.slipkins.G.done`), `level ${k} solved at par (${sol.length} moves)`);
@@ -143,7 +145,8 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   ok(await ev('window.slipkins.total()') === stars && stars >= 6, `stars kept after the app is closed and opened again (${stars})`);
   shot('6-relaunch');
   await ev("document.getElementById('play').click()"); await sleep(1500);
-  { const sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol'); const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations on: ' + JSON.stringify(m)); ok(!m.err && m.slideFrames >= 6, `a slide is drawn over several frames with animations on (${m.slideFrames} frames, ${m.slideMs} ms)`); }
+  if (!(await ev('!!(window.slipkins.G)'))) { await ev("(() => { const b = document.querySelector('.lvb[data-i=\"6\"]'); b && b.click(); return 1; })()"); await sleep(1500); }
+  { const sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol'); const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations on: ' + JSON.stringify(m)); ok(!m.err && m.slideFrames >= glideFrames(m), `a slide glides over its full length with animations on (${m.slideFrames} frames over ${m.slideMs} of ${m.plannedMs} ms at ${m.fps} fps)`); }
 
   const lc = adb('logcat', '-d');
   const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: .*Exception/.test(l));
