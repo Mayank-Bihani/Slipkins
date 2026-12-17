@@ -243,10 +243,13 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   const asked = await ev("!!document.getElementById('nYes')");
   ok(asked, 'the reminder question shows after the Daily Glide was played');
   shot('10-reminder-ask');
+  if (asked) { await ev("document.getElementById('ov').click(), 1"); await sleep(600); }
+  ok(!asked || await ev("!document.getElementById('ov').hidden && !!document.getElementById('nYes')"), 'a tap outside the reminder card does not close it');
   if (asked) { await ev("document.getElementById('nYes').click(), 1"); await sleep(2000); }
   ok(await ev('window.SlipkinsNative.remindState()') === 'on', 'the daily reminder is on: ' + await ev('window.SlipkinsNative.remindState()'));
   ok(hasEvent('reminder_on'), 'reminder_on reaches the debug log');
   ok(/com\.neurodicted\.slipkins/.test(adb('shell', 'dumpsys', 'alarm')), 'the daily reminder alarm is scheduled');
+  ok(tagLog('SlipkinsReminder').some(l => /set for .* 19:00:00 .*30 min window/.test(l)), 'the reminder alarm is set for 7 PM with a 30 minute window');
   ok(await ev('window.SlipkinsNative.debugReminder()'), 'the reminder notification can be posted');
   await sleep(1500);
   const notif = adb('shell', 'dumpsys', 'notification', '--noredact');

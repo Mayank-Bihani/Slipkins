@@ -9,7 +9,7 @@ An ice-sliding puzzle game. Every swipe sends all the critters gliding across th
 - **Coins and rewards:** coins for every clear and new star, a star chest every 15 stars, a 3-level win streak (coins and a free hint), daily quests, a 7-day gift and the Daily Glide puzzle with its own streak.
 - **Hats and trails:** star hats unlock as your star total grows, more hats and trails are bought with coins.
 - **Shop and ads are demos:** the in-app purchases and ads are clearly labelled mocks. Nothing is charged and no ad network is used yet, in the browser or the Android app.
-- **Daily reminder (Android):** after the player has tried the Daily Glide, the game asks once whether to send a reminder around 7 PM on days it hasn't been played. Android's notification permission is only asked after they say yes.
+- **Daily reminder (Android):** after the player has tried the Daily Glide, the game asks once whether to send a reminder between 7 and 7:30 PM on days it hasn't been played (a reminder Android holds back past 10 PM is dropped). The question closes only from its own buttons. Android's notification permission is only asked after they say yes.
 - **Firebase (Android):** game events go to Firebase Analytics, crashes and page errors to Crashlytics, and the app reads Remote Config and gets a Cloud Messaging token for later pushes.
 - **Saved on the device:** stars, coins, opened worlds, hats, trails, streaks and settings.
 

@@ -385,7 +385,7 @@ const COL = [
 ];
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const VERSION = 'v3.14'; // keep in step with the Slipkins changelog doc
+const VERSION = 'v3.15'; // keep in step with the Slipkins changelog doc
 
 /* ---------- worlds, hats, trails ---------- */
 const WORLDS = [
@@ -517,21 +517,25 @@ function syncBanner() {
 }
 addEventListener('resize', syncBanner);
 // Daily reminder: asked for once the player knows the Daily Glide (or has cleared 10 levels), never on the first launch.
-const NKEY = 'slipkins-remind-ask';
+const NKEY = 'slipkins-remind-ask'; let askedThisRun = false;
 function maybeAskNotify(id) {
   if (!NATIVE || !NATIVE.remindState || !['map', 'daily', 'title'].includes(id)) return;
   if (!save.glide.last && solvedCount() < 10) return;
   let a = {}; try { a = JSON.parse(localStorage.getItem(NKEY)) || {}; } catch (e) {}
-  if ((a.n || 0) >= 2 || Date.now() - (a.t || 0) < 5 * 864e5) return;
+  if (askedThisRun || (a.n || 0) >= 2 || Date.now() - (a.t || 0) < 5 * 864e5) return;
   setTimeout(() => {
-    if (screen !== id || !$('#ov').hidden || adBusy) return;
+    if (askedThisRun || screen !== id || !$('#ov').hidden || adBusy) return;
     let st = 'off'; try { st = NATIVE.remindState(); } catch (e) { return; }
     if (st !== 'off') return;
-    a = { n: (a.n || 0) + 1, t: Date.now() }; try { localStorage.setItem(NKEY, JSON.stringify(a)); } catch (e) {}
-    track('reminder_prompt', { ask: a.n });
-    softPanel(`<h2>A nudge for the Daily Glide?</h2><p>A new Daily Glide puzzle comes every day. Slipkins can send you one short reminder in the evening, only on days you haven't played it yet.</p>
-      <div class="trow"><button class="pill" id="nYes">Yes, remind me</button><button class="pill alt" data-close>Not now</button></div>`);
-    $('#nYes').addEventListener('click', () => { SFX.tap(); closePanel(); track('reminder_yes', {}); try { NATIVE.enableReminders(); } catch (e) {} });
+    // v3.15: the ask only counts once the player taps an answer. A stray tap outside the card no longer
+    // closes it (hard panel), and closing it with Back means it may ask again on a later launch.
+    askedThisRun = true;
+    const answer = yes => { a = { n: (a.n || 0) + 1, t: Date.now() }; try { localStorage.setItem(NKEY, JSON.stringify(a)); } catch (e) {} track(yes ? 'reminder_yes' : 'reminder_no', {}); };
+    track('reminder_prompt', { ask: (a.n || 0) + 1 });
+    hardPanel(`<h2>A nudge for the Daily Glide?</h2><p>A new Daily Glide puzzle comes every day. Slipkins can send you one short reminder in the evening, only on days you haven't played it yet.</p>
+      <div class="trow"><button class="pill" id="nYes">Yes, remind me</button><button class="pill alt" id="nNo">Not now</button></div>`);
+    $('#nYes').addEventListener('click', () => { SFX.tap(); closePanel(); answer(true); try { NATIVE.enableReminders(); } catch (e) {} });
+    $('#nNo').addEventListener('click', () => { SFX.tap(); closePanel(); answer(false); });
   }, 900);
 }
 function notifyResult(on) { toast(on ? 'Daily reminder is on' : 'Notifications are off for Slipkins. You can turn them on in your phone settings.', 3200); }
