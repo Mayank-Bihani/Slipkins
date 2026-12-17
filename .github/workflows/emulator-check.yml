@@ -1,12 +1,9 @@
 name: Emulator check
 
-# After each debug APK build on main, install the released APK on an Android 15
-# emulator, launch it, play the first six levels and check saves survive a restart.
+# Run by hand only (Actions > Emulator check > Run workflow): installs the released debug APK
+# on an Android 15 emulator, launches it, plays the first six levels and checks saves survive a restart.
+# It no longer starts by itself after each APK build.
 on:
-  workflow_run:
-    workflows: [Android APK]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +11,6 @@ permissions:
 
 jobs:
   check:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

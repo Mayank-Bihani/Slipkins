@@ -23,7 +23,7 @@ The version number shows on the title screen and in the pause menu.
 | `android/` | Android app that runs the game offline in a WebView, portrait only. |
 | `scripts/build-android-web.js` | Builds the game and copies an offline copy (bundled fonts, no network) into `android/app/src/main/assets/www/`. |
 | `.github/workflows/android.yml` | Builds the debug APK on every push to `main`. |
-| `.github/workflows/emulator-check.yml` | After each APK build, installs it on an Android 15 emulator, swipes and plays the first six levels, checks the back button, that saves survive a restart, that game events reach the log, that the demo ads still work and that the daily reminder can be posted (`scripts/emulator-check.js`). Screenshots are kept as the `emulator-check` artifact. |
+| `.github/workflows/emulator-check.yml` | Run by hand only (Actions > Emulator check > Run workflow). Installs the released APK on an Android 15 emulator, swipes and plays the first six levels, checks the back button, that saves survive a restart, that game events reach the log, that the demo ads still work and that the daily reminder can be posted (`scripts/emulator-check.js`). Screenshots are kept as the `emulator-check` artifact. |
 
 ## Play in a browser
 
