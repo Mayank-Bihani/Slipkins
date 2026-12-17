@@ -254,7 +254,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 .panel .trow{margin-top:14px;flex-direction:column;align-items:stretch;gap:10px}
 .panel .trow.stick{position:sticky;bottom:-20px;z-index:3;margin:12px -20px -20px;padding:12px 16px 16px;background:var(--card);border-radius:0 0 28px 28px;flex-direction:row;flex-wrap:nowrap;gap:10px;box-shadow:0 -12px 14px -12px rgba(0,20,40,.35)}
 .panel .trow.stick .phomeb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.panel .trow.stick .pill{flex:1.35 1 0;min-width:0;padding:0 10px;font-size:17px;line-height:1.1}.panel .trow.stick .pill.alt{flex:1 1 0;font-size:15px}
+.panel .trow.stick .pill{flex:1.5 1 0;min-width:0;padding:0 10px;font-size:17px;line-height:1.1;white-space:nowrap;overflow:hidden}.panel .trow.stick .pill.alt{flex:1 1 0;font-size:15px}
 .panel .trow.stick .pill.phomeb{flex:none;width:50px;min-width:50px;padding:0}
 .panel .trow.stick{flex-wrap:wrap}.panel .trow.stick .pill.ad.wad{flex:1 0 100%;min-height:46px;white-space:nowrap;font-size:17px;padding:0 14px}
 .panel .pnote{font-size:13px;color:var(--ink2);margin:10px 0 0}
@@ -384,7 +384,7 @@ const COL = [
 ];
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const VERSION = 'v3.12'; // keep in step with the Slipkins changelog doc
+const VERSION = 'v3.13'; // keep in step with the Slipkins changelog doc
 
 /* ---------- worlds, hats, trails ---------- */
 const WORLDS = [
@@ -1383,6 +1383,15 @@ function runPips(run) {
 }
 const HOMEB = '<button class="phome" id="oHome" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>';
 const HOMEF = '<button class="pill alt phomeb" id="oHome" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>';
+// Keep each pinned bottom button on one line: shrink its text a little on narrow phones, and use the short label if it still does not fit.
+function fitPills(root) {
+  (root || $('#panel')).querySelectorAll('.trow.stick .pill:not(.phomeb)').forEach(b => {
+    b.style.fontSize = ''; if (b.dataset.long) b.textContent = b.dataset.long;
+    let fs = parseFloat(getComputedStyle(b).fontSize) || 17;
+    while (b.scrollWidth > b.clientWidth + 1 && fs > 13) { fs -= .5; b.style.fontSize = fs + 'px'; }
+    if (b.scrollWidth > b.clientWidth + 1 && b.dataset.short) { b.dataset.long = b.textContent; b.textContent = b.dataset.short; b.style.fontSize = ''; }
+  });
+}
 function wireHome() { const b = $('#oHome'); if (b) b.addEventListener('click', () => { SFX.tap(); closePanel(); breakRun(); G = null; show('title'); }); }
 function showWin() {
   const wi = G.win, { st, before, after, lines, coins } = wi, L = G.L;
@@ -1399,7 +1408,7 @@ function showWin() {
   let next, note = '';
   if (L.daily) next = '<button class="pill" id="oDaily">Back to Daily</button>';
   else if (last) next = '<button class="pill" id="oSel">See all worlds</button>';
-  else if (unlocked(ni)) next = `<button class="pill" id="oNext">${endW ? 'On to ' + WORLDS[LEVELS[ni].w].name : les && ni < LESSONS ? 'Next lesson' : 'Next level'}</button>`;
+  else if (unlocked(ni)) next = `<button class="pill" id="oNext"${endW ? ' data-short="Next world"' : ''}>${endW ? 'On to ' + WORLDS[LEVELS[ni].w].name : les && ni < LESSONS ? 'Next lesson' : 'Next level'}</button>`;
   else { const W = WORLDS[LEVELS[ni].w]; note = `<p class="pnote">${W.name} opens at ${W.need} stars, and you have ${after}. Replay for stars or open it with coins on the map.</p>`; next = '<button class="pill" id="oSel">To the map</button>'; }
   const title = les ? `Lesson ${G.i + 1} done` : L.daily ? 'Daily Glide done' : last ? 'Every Slipkin is home' : endW ? 'World cleared' : ['Home safe', 'Snug as can be', 'Nicely done', 'All tucked in'][G.i % 4];
   hardPanel(`<h2>${title}</h2>
@@ -1408,7 +1417,7 @@ function showWin() {
     ${unl}${note}
     ${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}<div class="tot"><span class="camt">${COIN}<span id="oCoins">0</span></span><span style="font-size:14px;color:var(--ink2);font-family:Nunito">${L.daily ? 'streak ' + save.glide.streak : 'coins earned'}</span></div>${runPips(wi.run)}</div>` : ''}
     ${!L.daily && !les ? winBars(before, after) : ''}
-    <div class="trow stick">${coins >= 10 && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+    <div class="trow stick">${coins >= 10 && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
   $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.35 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
   const g0 = G; let shown = 0;
@@ -1423,6 +1432,8 @@ function showWin() {
   const od = $('#oDaily'); if (od) od.addEventListener('click', () => goNext(() => { closePanel(); G = null; show('daily'); }));
   $('#oAgain').addEventListener('click', () => { G.struggle = 0; restart(); G.struggle = 0; });
   wireHome();
+  fitPills(); requestAnimationFrame(() => fitPills());
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (G === g0 && !$('#ov').hidden) fitPills(); });
 }
 function showFail() {
   if (!G.failed) return;
@@ -2162,7 +2173,7 @@ function drawScene(t) {
 }
 $('#tVer').textContent = VERSION;
 
-window.slipkins = { total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, home: () => { closePanel(); G = null; show("title"); } };
+window.slipkins = { fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, home: () => { closePanel(); G = null; show("title"); } };
 /* ---------- boot ---------- */
 function boot(d) {
   if (d && d.save && d.save.v === 2) { save = loadSave(d.save); persist(); paintSnd(); }
