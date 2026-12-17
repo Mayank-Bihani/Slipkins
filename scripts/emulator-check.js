@@ -3,7 +3,7 @@
 // Used by .github/workflows/emulator-check.yml. Writes screenshots and a log to emulator-check/.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
-const APP = 'com.mayankbihani.slipkins', OUT = 'emulator-check';
+const APP = 'com.neurodicted.slipkins', OUT = 'emulator-check';
 fs.mkdirSync(OUT, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 256 << 20 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -49,7 +49,8 @@ async function devtoolsReady() {
 async function launch() {
   // keep the screen on and unlocked: a stopped activity can freeze the WebView and its DevTools
   for (const c of [['svc', 'power', 'stayon', 'true'], ['input', 'keyevent', 'KEYCODE_WAKEUP'], ['wm', 'dismiss-keyguard']]) { try { adb('shell', ...c); } catch (e) {} }
-  adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity');
+  // ci=true keeps these test runs out of the real Firebase numbers; events still go to the log
+  adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity', '--ez', 'ci', 'true');
   await sleep(6000);
   return devtoolsReady();
 }
@@ -65,6 +66,35 @@ const clearOfBar = sel => `(() => { const p = document.getElementById('panel'), 
 const homeOk = "(() => { const h = document.getElementById('oHome'); if (!h) return 'no Home'; if (!h.closest('.trow.stick')) return 'Home not in the pinned row'; const r = h.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && (t === h || h.contains(t)) ? 'ok' : 'Home off screen, top ' + Math.round(r.top); })()";
 const adShown = "(() => { const b = document.getElementById('oDbl'); if (!b) return 'no ad button'; if (!b.closest('.trow.stick')) return 'not in the pinned row'; const r = b.getBoundingClientRect(); const hit = [[.1, .5], [.5, .5], [.9, .5], [.5, .15], [.5, .85]].every(([fx, fy]) => { const t = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy); return t === b || b.contains(t); }); return r.top >= 0 && r.bottom <= innerHeight && hit ? 'ok' : 'top ' + Math.round(r.top) + ' bottom ' + Math.round(r.bottom) + ' screen ' + innerHeight + (hit ? '' : ', partly covered'); })()";
 const adOneLine = "(() => { const b = document.getElementById('oDbl'); if (!b) return 'no ad button'; const r = b.getBoundingClientRect(); return r.height < 62 && b.scrollWidth <= b.clientWidth + 1 ? 'ok' : 'height ' + Math.round(r.height) + ' text ' + b.scrollWidth + ' of ' + b.clientWidth + ': ' + b.textContent.trim(); })()";
+// v3.14: what the app wrote to the log (game events, ads, reminder, push)
+const tagLog = tag => adb('logcat', '-d', '-s', tag + ':*').split('\n').filter(l => l.includes(tag));
+const events = () => tagLog('SlipkinsEvent').map(l => (l.match(/SlipkinsEvent: (\S+) ?(.*)$/) || [0, '', ''])).filter(m => m[1]).map(m => ({ name: m[1], p: m[2] }));
+const hasEvent = (n, re) => events().some(e => e.name === n && (!re || re.test(e.p)));
+const topActivity = () => { try { return adb('shell', 'dumpsys', 'activity', 'activities').split('\n').filter(l => /topResumedActivity|mResumedActivity/.test(l)).join(' '); } catch (e) { return ''; } };
+// Shows a full-screen Google test ad through the game, closes it with the back key, and reports what the game was told.
+async function fullscreenAd(ev, kind, label) {
+  const before = tagLog('SlipkinsAds').length;
+  await ev(`(() => { window.__adRes = 'none'; showAd(${JSON.stringify(kind)}, ${JSON.stringify(label)}, ok => window.__adRes = String(ok)); return 1; })()`);
+  let sawAd = false, rewardAt = 0;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 90000) {
+    await sleep(3000);
+    const top = topActivity(), onAd = /AdActivity/.test(top);
+    if (onAd && !sawAd) { sawAd = true; shot(kind === 'rv' ? '8-rewarded-ad' : '9-interstitial-ad'); }
+    if (!rewardAt && hasEvent('ad_reward')) rewardAt = Date.now();
+    if (onAd) { // a rewarded test video has to play to the end before back closes it
+      const waited = Date.now() - t0;
+      if (kind !== 'rv' ? waited > 6000 : (rewardAt || waited > 45000)) adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+      continue;
+    }
+    if (!/MainActivity/.test(top)) continue;
+    await sleep(1500);
+    const r = await ev('window.__adRes');
+    if (r !== 'none') return { r, sawAd, log: tagLog('SlipkinsAds').slice(before).map(l => l.replace(/^.*SlipkinsAds: /, '')).join(' | ') };
+  }
+  return { r: 'none', sawAd, top: topActivity(), log: tagLog('SlipkinsAds').slice(before).map(l => l.replace(/^.*SlipkinsAds: /, '')).join(' | ') };
+}
+
 const KEYS = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
 const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number); adb('shell', 'input', 'swipe', String(w >> 1), String(Math.round(h * .6)), String(w >> 1), String(Math.round(h * .4)), '180'); };
 
@@ -74,6 +104,7 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   say('installed versionName=' + vName);
   say('WebView: ' + ((adb('shell', 'dumpsys', 'webviewupdate').match(/Current WebView package \(name, version\): \(([^)]*)\)/) || [0, '?'])[1]));
   adb('shell', 'pm', 'clear', APP);
+  try { adb('logcat', '-G', '16M'); } catch (e) {}
   adb('logcat', '-c');
   let { ws, ev, send } = await launch();
   ok(adb('shell', 'pidof', APP).trim() !== '', 'app starts and keeps running');
@@ -194,6 +225,63 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   await ev("document.getElementById('play').click()"); await sleep(1500);
   if (!(await ev('!!(window.slipkins.G)'))) { await ev("(() => { const b = document.querySelector('.lvb[data-i=\"6\"]'); b && b.click(); return 1; })()"); await sleep(1500); }
   { const sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol'); const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations on: ' + JSON.stringify(m)); ok(!m.err && m.slideFrames >= glideFrames(m), `a slide glides over its full length with animations on (${m.slideFrames} frames over ${m.slideMs} of ${m.plannedMs} ms at ${m.fps} fps)`); }
+
+  // v3.14: the app bridge, Firebase events in the debug log, Google test ads and the daily reminder
+  ok(await ev("!!window.SlipkinsNative && document.documentElement.classList.contains('native')"), 'the game finds the app (window.SlipkinsNative)');
+  await ev("(() => { closePanel(); G = null; save.coins = 5000; persist(); show('closet'); return 1; })()"); await sleep(1200);
+  await ev("(() => { const b = [...document.querySelectorAll('#closetBody [data-h]')].find(b => { const h = HATS.find(x => x.id === b.dataset.h); return h && h.price; }); b.click(); return 1; })()"); await sleep(600);
+  await ev("document.getElementById('tBuy').click(), 1"); await sleep(800);
+  await ev("(() => { closetTab = 'trails'; buildCloset(); const b = [...document.querySelectorAll('#closetBody [data-t]')].find(b => !trailOwned(b.dataset.t)); b && b.click(); return 1; })()"); await sleep(600);
+  await ev("(() => { const b = document.getElementById('tBuy'); b && b.click(); return 1; })()"); await sleep(1500);
+  shot('7-closet');
+  const evs = events();
+  say('events in the debug log: ' + [...new Set(evs.map(e => e.name))].join(', '));
+  for (const n of ['level_start', 'level_win', 'tutorial_begin', 'tutorial_step', 'tutorial_complete', 'earn_virtual_currency', 'spend_virtual_currency']) ok(evs.some(e => e.name === n), n + ' reaches the debug log' + (evs.find(e => e.name === n) ? ': ' + evs.find(e => e.name === n).p.slice(0, 140) : ''));
+  ok(evs.filter(e => e.name === 'level_win').length >= 6, 'a level_win for each level played (' + evs.filter(e => e.name === 'level_win').length + ')');
+  ok(hasEvent('level_win', /stars=\d/) && hasEvent('level_win', /moves=\d/), 'level_win carries stars and moves');
+  ok(hasEvent('tutorial_step', /name=lesson_1_done/) && hasEvent('tutorial_step', /name=shop_unlocked/), 'tutorial_step for the first lesson and for the Shop opening');
+  ok(hasEvent('earn_virtual_currency', /source=level_win/) && hasEvent('earn_virtual_currency', /balance=\d/), 'coins earned carry the source and the balance after');
+  ok(hasEvent('cosmetic_buy', /kind=hat/) && hasEvent('spend_virtual_currency', /item_name=hat_/), 'buying a hat logs cosmetic_buy and coins spent');
+  ok(hasEvent('cosmetic_buy', /kind=trail/), 'buying a trail logs cosmetic_buy');
+
+  // banner: the game's strip on the map gets a real Google test banner in the app
+  await ev("(() => { save.fast = true; persist(); closePanel(); show('map'); return 1; })()");
+  let banLog = [];
+  for (let t = 0; t < 25 && !banLog.some(l => /banner (loaded|failed)/.test(l)); t++) { await sleep(1000); banLog = tagLog('SlipkinsAds'); }
+  const banLine = banLog.filter(l => /banner/.test(l)).map(l => l.replace(/^.*SlipkinsAds: /, '')).join(' | ');
+  say('banner: ' + (banLine || 'nothing logged'));
+  ok(/banner (loaded|failed)/.test(banLine), 'the map asks for a test banner and it loads or fails without trouble: ' + banLine);
+  shot('7b-map-banner');
+  await ev("(() => { show('title'); return 1; })()"); await sleep(1000);
+
+  // rewarded and interstitial test ads: shown full screen, closed, and the game hears back exactly once
+  for (const [kind, label] of [['rv', 'ci test reward'], ['inter', 'between levels']]) {
+    const a = await fullscreenAd(ev, kind, label);
+    say(`${kind === 'rv' ? 'rewarded' : 'interstitial'} ad: ${a.sawAd ? 'shown' : 'not shown'}, game told ${a.r}; ${a.log}${a.top ? '; top ' + a.top : ''}`);
+    ok(a.r !== 'none', `${kind === 'rv' ? 'rewarded' : 'interstitial'} test ad: the game hears back after it is ${a.sawAd ? 'shown and closed' : 'unavailable'} (${a.r})`);
+    ok(adb('shell', 'pidof', APP).trim() !== '', 'app still running after the ' + (kind === 'rv' ? 'rewarded' : 'interstitial') + ' ad');
+    await ev("(() => { closePanel(); return 1; })()"); await sleep(800);
+  }
+  say('ad events: ' + events().filter(e => /^ad_/.test(e.name)).map(e => e.name + ' ' + e.p).join(' | '));
+
+  // daily reminder: the game asks once the Daily Glide was played; Android's permission is granted here as a tester would
+  try { adb('shell', 'pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS'); } catch (e) { say('grant failed: ' + e.message.slice(0, 120)); }
+  await ev("(() => { closePanel(); G = null; save.glide.last = today(); persist(); show('daily'); return 1; })()"); await sleep(2200);
+  const asked = await ev("!!document.getElementById('nYes')");
+  ok(asked, 'the reminder question shows after the Daily Glide was played');
+  shot('10-reminder-ask');
+  if (asked) { await ev("document.getElementById('nYes').click(), 1"); await sleep(2000); }
+  ok(await ev('window.SlipkinsNative.remindState()') === 'on', 'the daily reminder is on: ' + await ev('window.SlipkinsNative.remindState()'));
+  ok(hasEvent('reminder_on'), 'reminder_on reaches the debug log');
+  ok(/com\.neurodicted\.slipkins/.test(adb('shell', 'dumpsys', 'alarm')), 'the daily reminder alarm is scheduled');
+  ok(await ev('window.SlipkinsNative.debugReminder()'), 'the reminder notification can be posted');
+  await sleep(1500);
+  const notif = adb('shell', 'dumpsys', 'notification', '--noredact');
+  ok(/pkg=com\.neurodicted\.slipkins/.test(notif) && /Daily Glide|streak/.test(notif), 'the reminder shows in the notification shade');
+  adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(1500); shot('11-notification'); adb('shell', 'cmd', 'statusbar', 'collapse'); await sleep(800);
+  const push = tagLog('SlipkinsPush').map(l => l.replace(/^.*SlipkinsPush: /, '').replace(/(token ready: ).{12}.*/, '$1(token)'));
+  say('push: ' + (push.join(' | ') || 'nothing logged'));
+  say('remote config: ' + (tagLog('SlipkinsApp').map(l => l.replace(/^.*SlipkinsApp: /, '')).join(' | ') || 'nothing logged'));
 
   const lc = adb('logcat', '-d');
   const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: .*Exception/.test(l));

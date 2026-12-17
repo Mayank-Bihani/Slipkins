@@ -1,17 +1,20 @@
 plugins {
     id 'com.android.application'
+    id 'com.google.gms.google-services'
+    id 'com.google.firebase.crashlytics'
 }
 
 android {
-    namespace 'com.mayankbihani.slipkins'
+    namespace 'com.neurodicted.slipkins'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.mayankbihani.slipkins'
+        // Firebase app in project slipkins-ec5e3 (app/google-services.json) is registered for this id
+        applicationId 'com.neurodicted.slipkins'
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName '3.13'
+        versionCode 9
+        versionName '3.14'
     }
 
     signingConfigs {
@@ -35,8 +38,23 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // Firebase: events (Analytics), crash reports (Crashlytics), push (Cloud Messaging) and Remote Config
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.firebase:firebase-crashlytics'
+    implementation 'com.google.firebase:firebase-messaging'
+    implementation 'com.google.firebase:firebase-config'
+    // Google Mobile Ads (AdMob). Uses Google's test ad units until an ad network is chosen.
+    implementation 'com.google.android.gms:play-services-ads:25.4.0'
 }

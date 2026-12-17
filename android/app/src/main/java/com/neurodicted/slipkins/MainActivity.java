@@ -1,6 +1,10 @@
-package com.mayankbihani.slipkins;
+package com.neurodicted.slipkins;
 
+import android.Manifest;
+import android.app.NotificationManager;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.res.Configuration;
@@ -13,12 +17,17 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+
+import com.google.firebase.analytics.FirebaseAnalytics;
+import com.google.firebase.crashlytics.FirebaseCrashlytics;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,6 +41,10 @@ import java.util.Map;
  * a host reserved for this purpose that never reaches the network. A stable https
  * origin keeps localStorage (stars, opened worlds, the chosen hat and the mute setting)
  * between launches.
+ *
+ * Since v3.14 the page also talks to the app through window.SlipkinsNative (see Bridge below):
+ * game events go to Firebase Analytics, page errors to Crashlytics, the game's ad spots show real
+ * (Google test) ads, and the player can turn on a daily Daily Glide reminder.
  */
 public class MainActivity extends Activity {
 
@@ -53,12 +66,22 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private int nightMode;
+    private Ads ads;
+    private int jsErrors;
+    private static final int REQ_NOTIFY = 7;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        // The emulator check starts the app with ci=true: keep its test runs out of the real Firebase numbers.
+        if (getIntent() != null && getIntent().getBooleanExtra("ci", false)) {
+            FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(false);
+            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(false);
+            Log.d(Events.TAG, "ci run: Firebase collection off, events still logged here");
+        }
+        noteReminderOpen(getIntent());
 
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.bg));
@@ -87,10 +110,13 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         web.setWebViewClient(new AssetClient());
+        web.addJavascriptInterface(new Bridge(), "SlipkinsNative");
 
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        ads = new Ads(this, root, (id, shown, earned) ->
+                js("window.slipkins&&window.slipkins.adDone&&window.slipkins.adDone(" + id + "," + shown + "," + earned + ")"));
 
         applySystemBars();
         keepContentClearOfBars();
@@ -99,6 +125,110 @@ public class MainActivity extends Activity {
             web.restoreState(savedInstanceState);
         } else {
             web.loadUrl(START_URL);
+        }
+    }
+
+    /** Runs a line of script in the page, from any thread. */
+    private void js(String code) {
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        noteReminderOpen(intent);
+    }
+
+    private void noteReminderOpen(Intent i) {
+        if (i != null && "reminder".equals(i.getStringExtra("from"))) {
+            Events.log(this, "reminder_open", new Bundle());
+            i.removeExtra("from");
+        }
+    }
+
+    // ---------- daily reminder permission ----------
+
+    private boolean notificationsAllowed() {
+        return getSystemService(NotificationManager.class).areNotificationsEnabled();
+    }
+
+    /** The player said yes in the game. On Android 13 and later this shows the system question first. */
+    private void enableReminders() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+            return;
+        }
+        finishReminders(notificationsAllowed());
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != REQ_NOTIFY) return;
+        boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        finishReminders(granted && notificationsAllowed());
+    }
+
+    private void finishReminders(boolean ok) {
+        if (ok) Reminder.setOn(this, true);
+        Events.log(this, ok ? "reminder_on" : "reminder_denied", new Bundle());
+        js("window.slipkins&&window.slipkins.notifyResult&&window.slipkins.notifyResult(" + ok + ")");
+    }
+
+    /** What the game page can ask of the app. Called on a background thread, so views are touched on the main one. */
+    private final class Bridge {
+        @JavascriptInterface
+        public void logEvent(String name, String json) {
+            Events.logJson(getApplicationContext(), name, json);
+        }
+
+        @JavascriptInterface
+        public void showAd(String kind, String place, int id) {
+            runOnUiThread(() -> { if (ads != null) ads.show(kind, place, id); });
+        }
+
+        @JavascriptInterface
+        public void banner(boolean on, double left, double top, double width, double height, double pageWidth) {
+            runOnUiThread(() -> { if (ads != null && web != null) ads.banner(on, top, height, pageWidth, web.getWidth()); });
+        }
+
+        /** "on", "blocked" (turned on but notifications are off in the phone settings) or "off". */
+        @JavascriptInterface
+        public String remindState() {
+            if (!Reminder.isOn(getApplicationContext())) return "off";
+            return notificationsAllowed() ? "on" : "blocked";
+        }
+
+        @JavascriptInterface
+        public void enableReminders() {
+            runOnUiThread(MainActivity.this::enableReminders);
+        }
+
+        @JavascriptInterface
+        public void dailyState(String last, int streak) {
+            Reminder.saveDaily(getApplicationContext(), last, streak);
+        }
+
+        /** Page errors become non-fatal Crashlytics reports (at most 20 per launch). */
+        @JavascriptInterface
+        public void jsError(String message, String stack) {
+            Log.w("SlipkinsPage", "page error: " + message);
+            if (++jsErrors > 20) return;
+            try { FirebaseCrashlytics.getInstance().recordException(new PageError(message, stack)); } catch (Exception e) { /* never let a report break the game */ }
+        }
+
+        /** Debug builds only: post the reminder now, for testing. */
+        @JavascriptInterface
+        public boolean debugReminder() {
+            return BuildConfig.DEBUG && Reminder.post(getApplicationContext(), true);
+        }
+    }
+
+    /** An error from the game page, reported to Crashlytics with the page's own stack text. */
+    static final class PageError extends Exception {
+        PageError(String message, String stack) {
+            super("Page: " + message + (stack != null && !stack.isEmpty() ? "\n" + (stack.length() > 2000 ? stack.substring(0, 2000) : stack) : ""));
         }
     }
 
@@ -185,10 +315,12 @@ public class MainActivity extends Activity {
         super.onResume();
         web.onResume();
         web.resumeTimers();
+        if (ads != null) ads.resume();
     }
 
     @Override
     protected void onPause() {
+        if (ads != null) ads.pause();
         web.onPause();
         web.pauseTimers();
         super.onPause();
@@ -196,6 +328,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (ads != null) { ads.destroy(); ads = null; }
         if (web != null) {
             root.removeView(web);
             web.destroy();

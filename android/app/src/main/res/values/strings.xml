@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Slipkins</string>
+    <!-- Google's sample AdMob app id: serves test ads only. Replace with the real app id from AdMob before release. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="channel_daily">Daily Glide reminder</string>
+    <string name="channel_daily_desc">One evening reminder on days you haven\'t played the Daily Glide</string>
+    <string name="channel_news">News and events</string>
+    <string name="channel_news_desc">Occasional messages about new levels and events</string>
 </resources>

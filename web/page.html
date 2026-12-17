@@ -87,6 +87,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #nav button.on::after{content:'';position:absolute;bottom:2px;width:22px;height:4px;border-radius:9px;background:var(--accent)}
 #banner{position:absolute;left:0;right:0;bottom:calc(var(--navh) + env(safe-area-inset-bottom,0px));height:52px;display:flex;align-items:center;justify-content:center;gap:10px;background:repeating-linear-gradient(135deg,light-dark(#f2f2f2,#22313f) 0 10px,light-dark(#e9e9e9,#1c2a37) 10px 20px);border-top:1px dashed var(--ink2);font-size:13px;color:var(--ink2);z-index:4}
 #banner b{color:var(--ink)}
+html.native #banner{background:none;border-top:0}html.native #banner>*{visibility:hidden}
 /* map */
 .chest{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:var(--card);box-shadow:0 4px 0 var(--shadow);margin:0 0 16px}
 .chest .cw{flex:1;line-height:1.2}.chest .cw b{font:600 17px Fredoka,sans-serif;display:block}.chest .cw span{font-size:13.5px;color:var(--ink2)}
@@ -384,7 +385,7 @@ const COL = [
 ];
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const VERSION = 'v3.13'; // keep in step with the Slipkins changelog doc
+const VERSION = 'v3.14'; // keep in step with the Slipkins changelog doc
 
 /* ---------- worlds, hats, trails ---------- */
 const WORLDS = [
@@ -477,6 +478,68 @@ const IDX = {}; LEVELS.forEach((L, i) => IDX[L.id] = i);
 
 /* ---------- dates and seeded randomness ---------- */
 const two = n => (n < 10 ? '0' : '') + n;
+/* ---------- phone app bridge (v3.14) ----------
+   In the Android app, window.SlipkinsNative logs game events to Firebase, shows real ads and sets up the
+   daily reminder. In a browser it is missing, so the demo ads and everything else stay as they were. */
+const NATIVE = (() => { try { const n = window.SlipkinsNative; return n && typeof n.logEvent === 'function' ? n : null; } catch (e) { return null; } })();
+if (NATIVE) document.documentElement.classList.add('native');
+function track(name, p) { if (!NATIVE) return; try { NATIVE.logEvent(name, JSON.stringify(p || {})); } catch (e) {} }
+const lvP = (L, i) => L.daily ? { level_id: 'daily_' + L.day, daily: 1 } : { level_id: L.id, world: L.w + 1, level: i - W0[L.w] + 1, hard: L.hard ? 1 : 0 };
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 36) || 'none';
+const adCbs = {}; let adSeq = 0;
+function nativeAd(kind, label, done) { // called by showAd with adBusy already set
+  const rv = kind === 'rv', id = ++adSeq;
+  adCbs[id] = (shown, earned) => {
+    adBusy = false;
+    if (rv) {
+      if (earned) { save.st.rv++; save.ads.lastRv = Date.now(); persist(); SFX.unlock(); }
+      else toast(shown ? 'No reward: the ad was closed early' : 'No ad is ready right now. Try again in a minute.');
+    } else if (shown) { save.st.inter++; save.day.inter++; save.ads.lastInter = Date.now(); save.ads.since = 0; persist(); }
+    syncBanner();
+    done && done(rv ? earned : true);
+  };
+  syncBanner();
+  try { NATIVE.showAd(rv ? 'rewarded' : 'interstitial', rv ? slug(label) : 'between_levels', id); } catch (e) { adDone(id, false, false); }
+}
+function adDone(id, shown, earned) { const f = adCbs[id]; if (!f) return; delete adCbs[id]; f(!!shown, !!earned); }
+let banKey = null;
+function syncBanner() {
+  if (!NATIVE || !NATIVE.banner) return;
+  requestAnimationFrame(() => {
+    const b = $('#banner'), on = screen === 'map' && !b.hidden && $('#ov').hidden && !adBusy;
+    const r = on ? b.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    const k = on ? [r.left, r.top, r.width, r.height, innerWidth].map(Math.round).join() : '';
+    if (k === banKey) return; banKey = k;
+    try { NATIVE.banner(on, r.left, r.top, r.width, r.height, innerWidth); } catch (e) {}
+  });
+}
+addEventListener('resize', syncBanner);
+// Daily reminder: asked for once the player knows the Daily Glide (or has cleared 10 levels), never on the first launch.
+const NKEY = 'slipkins-remind-ask';
+function maybeAskNotify(id) {
+  if (!NATIVE || !NATIVE.remindState || !['map', 'daily', 'title'].includes(id)) return;
+  if (!save.glide.last && solvedCount() < 10) return;
+  let a = {}; try { a = JSON.parse(localStorage.getItem(NKEY)) || {}; } catch (e) {}
+  if ((a.n || 0) >= 2 || Date.now() - (a.t || 0) < 5 * 864e5) return;
+  setTimeout(() => {
+    if (screen !== id || !$('#ov').hidden || adBusy) return;
+    let st = 'off'; try { st = NATIVE.remindState(); } catch (e) { return; }
+    if (st !== 'off') return;
+    a = { n: (a.n || 0) + 1, t: Date.now() }; try { localStorage.setItem(NKEY, JSON.stringify(a)); } catch (e) {}
+    track('reminder_prompt', { ask: a.n });
+    softPanel(`<h2>A nudge for the Daily Glide?</h2><p>A new Daily Glide puzzle comes every day. Slipkins can send you one short reminder in the evening, only on days you haven't played it yet.</p>
+      <div class="trow"><button class="pill" id="nYes">Yes, remind me</button><button class="pill alt" data-close>Not now</button></div>`);
+    $('#nYes').addEventListener('click', () => { SFX.tap(); closePanel(); track('reminder_yes', {}); try { NATIVE.enableReminders(); } catch (e) {} });
+  }, 900);
+}
+function notifyResult(on) { toast(on ? 'Daily reminder is on' : 'Notifications are off for Slipkins. You can turn them on in your phone settings.', 3200); }
+function nativeDaily() { if (NATIVE && NATIVE.dailyState) try { NATIVE.dailyState(save.glide.last || '', save.glide.streak || 0); } catch (e) {} }
+setTimeout(nativeDaily, 1500);
+// page errors go to Crashlytics as non-fatal reports
+if (NATIVE && NATIVE.jsError) {
+  addEventListener('error', e => { try { NATIVE.jsError(String(e.message || 'error'), String((e.error && e.error.stack) || (e.filename + ':' + e.lineno))); } catch (x) {} });
+  addEventListener('unhandledrejection', e => { try { const r = e.reason; NATIVE.jsError('Unhandled promise: ' + String((r && r.message) || r), String((r && r.stack) || '')); } catch (x) {} });
+}
 let dayOffset = 0; // demo tool can move the clock forward a day
 const dayStr = (off) => { const d = new Date(Date.now() + ((off || 0) + dayOffset) * 864e5); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
 const today = () => dayStr(0);
@@ -538,11 +601,15 @@ const price = p => cur() === 'INR' ? '₹' + p.inr : '$' + p.usd.toFixed(2);
 /* ---------- coins ---------- */
 function addCoins(n, why) {
   if (!n) return; save.coins += n; save.st.earned += n; persist(); paintCoins(true); if (n > 0) SFX.coin();
+  coinEv(n, why);
 }
-function spend(n) {
+function spend(n, why) {
   if (save.coins < n) return false;
-  save.coins -= n; save.st.spent += n; persist(); paintCoins(true); return true;
+  save.coins -= n; save.st.spent += n; persist(); paintCoins(true);
+  track('spend_virtual_currency', { virtual_currency_name: 'coins', value: n, item_name: why || 'other', balance: save.coins });
+  return true;
 }
+function coinEv(n, why) { track('earn_virtual_currency', { virtual_currency_name: 'coins', value: n, source: why || 'other', balance: save.coins }); }
 
 /* ---------- daily state: gift calendar, quests ---------- */
 function rollDay() {
@@ -692,6 +759,7 @@ function show(id) {
   const ban = id === 'map' && bannerOk();
   $('#banner').hidden = !ban; $('#map .scroll').style.paddingBottom = ban ? '70px' : '';
   if (ban) { save.st.banner++; persist(); }
+  syncBanner(); maybeAskNotify(id); if (id !== 'game') nativeDaily();
   paintCoins(); paintDots(); paintFeat(); syncHist();
   if (id === 'map') { buildMap(); maybeOffer(); }
   if (id === 'daily') buildDaily();
@@ -738,8 +806,8 @@ addEventListener('popstate', () => {
   if (screen !== 'title') syncHist();
 });
 
-function panel(html) { const p = $('#panel'); p.innerHTML = html; $('#ov').hidden = false; p.scrollTop = 0; }
-function closePanel() { $('#ov').hidden = true; }
+function panel(html) { const p = $('#panel'); p.innerHTML = html; $('#ov').hidden = false; p.scrollTop = 0; syncBanner(); }
+function closePanel() { $('#ov').hidden = true; syncBanner(); }
 $('#ov').addEventListener('click', e => { if (e.target.id === 'ov' && $('#ov').dataset.soft === '1') closePanel(); const c = e.target.closest('[data-close]'); if (c) { SFX.tap(); closePanel(); } });
 const softPanel = html => { panel(html); $('#ov').dataset.soft = '1'; };
 const hardPanel = html => { panel(html); $('#ov').dataset.soft = ''; };
@@ -774,12 +842,12 @@ function buyWorld(w) {
   softPanel(`<h2>Open ${W.name}?</h2><p>${W.blurb} It opens for free at ${W.need} stars, and you have ${total()}.</p>
     <div class="trow"><button class="pill gold" id="kBuy" ${save.coins < p ? 'disabled' : ''}>Open for ${camt(p)}</button>${save.coins < p ? `<button class="pill alt" id="kShop">Get coins</button>` : ''}<button class="pill alt" data-close>Not now</button></div>
     ${save.coins < p ? `<p class="pnote">You need ${p - save.coins} more coins.</p>` : ''}`);
-  const kb = $('#kBuy'); if (kb) kb.addEventListener('click', () => { if (!spend(p)) return; save.keys[w] = true; persist(); SFX.unlock(); closePanel(); toast(`${W.name} is open`); buildMap(); });
+  const kb = $('#kBuy'); if (kb) kb.addEventListener('click', () => { if (!spend(p, 'world_key')) return; save.keys[w] = true; persist(); track('world_unlock', { world: w + 1, via: 'coins', coins: p }); SFX.unlock(); closePanel(); toast(`${W.name} is open`); buildMap(); });
   const ks = $('#kShop'); if (ks) ks.addEventListener('click', () => { closePanel(); show('shop'); });
 }
 function openChest() {
   if (!chestReady()) return;
-  save.chests++; persist(); SFX.unlock(); addCoins(ECON.chest);
+  save.chests++; persist(); SFX.unlock(); addCoins(ECON.chest, 'star_chest');
   softPanel(`<h2>Star chest</h2><div style="margin:12px auto 4px;width:110px">${CHEST(true).replace('class="box"', 'style="width:110px;height:110px"')}</div><p>You got ${ECON.chest} coins. The next chest fills at ${(save.chests + 1) * ECON.chestEvery} stars.</p><div class="trow"><button class="pill" data-close>Nice</button></div>`);
   buildMap();
 }
@@ -834,9 +902,9 @@ function buildDaily() {
   $('#dPlay').addEventListener('click', () => { audio(); SFX.tap(); startDaily(); });
   $('#dailyBody').querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
     const x = save.day.q[+b.dataset.q], Q = QUESTS.find(y => y.id === x.id); if (x.c || x.p < Q.goal) return;
-    x.c = true; persist(); SFX.star(2); addCoins(Q.r); toast(`${camt(Q.r, '+')} for “${Q.text}”`); buildDaily(); paintDots();
+    x.c = true; persist(); SFX.star(2); addCoins(Q.r, 'daily_quest'); toast(`${camt(Q.r, '+')} for “${Q.text}”`); buildDaily(); paintDots();
   }));
-  const qa = $('#qAll'); if (qa) qa.addEventListener('click', () => { if (save.day.bonus) return; save.day.bonus = true; persist(); SFX.unlock(); addCoins(ECON.questAll); toast(`${camt(ECON.questAll, '+')} quest bonus`); buildDaily(); paintDots(); });
+  const qa = $('#qAll'); if (qa) qa.addEventListener('click', () => { if (save.day.bonus) return; save.day.bonus = true; persist(); SFX.unlock(); addCoins(ECON.questAll, 'quest_bonus'); toast(`${camt(ECON.questAll, '+')} quest bonus`); buildDaily(); paintDots(); });
 }
 function giftPanel() {
   if (!loginReady()) return;
@@ -851,7 +919,7 @@ function claimGift(mult) {
   if (!loginReady()) return;
   const li = loginIndex(), v = ECON.login[li] * mult;
   save.login = { last: today(), idx: (li + 1) % 7 }; persist();
-  SFX.win(); addCoins(v); toast(`${camt(v, '+')} daily gift${mult > 1 ? ' (doubled)' : ''}`);
+  SFX.win(); addCoins(v, mult > 1 ? 'daily_gift_doubled' : 'daily_gift'); toast(`${camt(v, '+')} daily gift${mult > 1 ? ' (doubled)' : ''}`);
   if (li === 6) { save.hints += 2; persist(); toast(`${BULB} +2 hints for a full week`); }
   buildDaily(); paintDots();
 }
@@ -948,11 +1016,11 @@ function buildShop() {
   $('#shopBody').querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => { SFX.tap(); mockBuy(b.dataset.buy); }));
   $('#rvCoins').addEventListener('click', () => {
     if (save.day.rvc >= ECON.rvCoinsCap) return;
-    showAd('rv', `${ECON.rvCoins} free coins`, ok => { if (!ok) return; save.day.rvc++; persist(); addCoins(ECON.rvCoins); toast(`${camt(ECON.rvCoins, '+')} free coins`); if (screen === 'shop') buildShop(); });
+    showAd('rv', `${ECON.rvCoins} free coins`, ok => { if (!ok) return; save.day.rvc++; persist(); addCoins(ECON.rvCoins, 'ad_free_coins'); toast(`${camt(ECON.rvCoins, '+')} free coins`); if (screen === 'shop') buildShop(); });
   });
-  $('#buyH3').addEventListener('click', () => { if (!spend(150)) return noCoins(150); save.hints += 3; persist(); SFX.dye(); paintCoins(); toast(`${BULB} +3 hints`); buildShop(); });
+  $('#buyH3').addEventListener('click', () => { if (!spend(150, 'hint_pack')) return noCoins(150); save.hints += 3; persist(); SFX.dye(); paintCoins(); toast(`${BULB} +3 hints`); buildShop(); });
   $('#tFast').addEventListener('click', () => { save.fast = !save.fast; persist(); SFX.tap(); buildShop(); });
-  $('#tCoin').addEventListener('click', () => { save.coins += 1000; persist(); paintCoins(true); SFX.dye(); });
+  $('#tCoin').addEventListener('click', () => { save.coins += 1000; persist(); coinEv(1000, 'demo_tool'); paintCoins(true); SFX.dye(); });
   $('#tDay').addEventListener('click', () => { dayOffset++; SFX.tap(); toast('Demo clock moved to ' + today()); paintDots(); buildShop(); });
   $('#tReset').addEventListener('click', () => {
     softPanel(`<h2>Reset everything?</h2><p>Stars, coins, hats, streaks and demo purchases on this device go back to the start.</p><div class="trow"><button class="pill" id="rYes">Reset</button><button class="pill alt" data-close>Keep my progress</button></div>`);
@@ -965,12 +1033,14 @@ function noCoins(n) {
 }
 function mockBuy(id) {
   const p = IAP.find(x => x.id === id); if (!p || (p.once && save.iap[p.id])) return;
+  track('purchase_attempt', { item: p.id, price_inr: p.inr, demo: 1 });
   const gets = [p.coins ? `${COIN}<span>${fmt(p.coins)} coins</span>` : '', p.hints ? `${BULB} ${p.hints} hints` : '', p.hat ? 'Aviator cap hat' : '', p.noads ? 'No banner or between-level ads' : ''].filter(Boolean).map(s => `<div style="display:flex;align-items:center;gap:6px">${s}</div>`).join('');
   softPanel(`<span class="demo-tag">Demo purchase</span><h2 style="margin-top:8px">${p.name}</h2><div class="earn" style="font-size:15px">${gets}<div class="tot"><span>Price</span><span>${price(p)}</span></div></div>
     <p class="pnote">No payment is taken and no card is asked for. In the store build this button opens the Google Play or App Store checkout sheet, and items are granted after the store confirms the receipt.</p>
     <div class="trow"><button class="pill" id="bYes">Confirm demo purchase</button><button class="pill alt" data-close>Cancel</button></div>`);
   $('#bYes').addEventListener('click', () => {
-    if (p.coins) { save.coins += p.coins; save.st.earned += p.coins; }
+    track('purchase_demo', { item: p.id, price_inr: p.inr });
+    if (p.coins) { save.coins += p.coins; save.st.earned += p.coins; coinEv(p.coins, 'demo_purchase'); }
     if (p.hints) save.hints += p.hints;
     if (p.hat && !save.hats.includes(p.hat)) save.hats.push(p.hat);
     if (p.once || p.noads) save.iap[p.id] = true;
@@ -1024,7 +1094,7 @@ $('#closetBody').addEventListener('click', e => {
   if (hb) {
     const id = hb.dataset.h, h = HATS.find(x => x.id === id);
     if (hatOwned(id)) { save.hat = id; persist(); SFX.dye(); return buildCloset(); }
-    if (h && h.price) return buyThing(h.name, h.price, () => { save.hats.push(id); save.hat = id; });
+    if (h && h.price) return buyThing(h.name, h.price, () => { save.hats.push(id); save.hat = id; track('cosmetic_buy', { kind: 'hat', item: id, price: h.price }); }, null, 'hat_' + id);
     if (h && h.need != null) { toast(`${STAR(true)} ${h.need - total()} more stars to unlock`); return; }
     if (h && h.iap) { show('shop'); return; }
   }
@@ -1032,12 +1102,12 @@ $('#closetBody').addEventListener('click', e => {
   if (tb2) {
     const id = tb2.dataset.t, tr = TRAILS.find(x => x.id === id);
     if (trailOwned(id)) { save.trail = id; persist(); SFX.dye(); return buildCloset(); }
-    return buyThing(tr.name, tr.price, () => { save.trails.push(id); save.trail = id; }, id);
+    return buyThing(tr.name, tr.price, () => { save.trails.push(id); save.trail = id; track('cosmetic_buy', { kind: 'trail', item: id, price: tr.price }); }, id, 'trail_' + id);
   }
 });
-function buyThing(name, p, give, trail) {
+function buyThing(name, p, give, trail, sink) {
   softPanel(`<h2>${name}</h2>${trail != null ? `<canvas class="tbig" data-trail="${trail}"></canvas>` : ''}<p>Buy it for ${fmt(p)} coins? You have ${fmt(save.coins)}.</p><div class="trow"><button class="pill gold" id="tBuy">${camt(p)}</button><button class="pill alt" data-close>Not now</button></div>`);
-  $('#tBuy').addEventListener('click', () => { if (!spend(p)) { closePanel(); return noCoins(p); } give(); persist(); SFX.unlock(); closePanel(); toast(`${CHECK} ${name} is yours`); buildCloset(); });
+  $('#tBuy').addEventListener('click', () => { if (!spend(p, sink || 'shop_item')) { closePanel(); return noCoins(p); } give(); persist(); SFX.unlock(); closePanel(); toast(`${CHECK} ${name} is yours`); buildCloset(); });
   if (trail != null) paintTrails($('#panel'));
 }
 function paintHats(root) {
@@ -1054,6 +1124,7 @@ function paintTrails(root) { root.querySelectorAll('canvas[data-trail]').forEach
 let adBusy = false;
 function showAd(kind, label, done) {
   if (adBusy) return; adBusy = true;
+  if (NATIVE && NATIVE.showAd) return nativeAd(kind, label, done);
   const rv = kind === 'rv', len = rv ? 5 : 4, closeAt = rv ? 0 : 3;
   const el = $('#ad'); el.hidden = false;
   el.innerHTML = `<div class="atop"><span class="alab">Demo ${rv ? 'rewarded' : 'interstitial'} ad</span><button class="acl" id="adX" aria-label="Close ad">${rv ? '✕' : closeAt}</button></div>
@@ -1183,6 +1254,8 @@ function startL(L, i) {
   updateHud();
   show('game');
   markHappy(true);
+  track('level_start', Object.assign(lvP(L, i), { lesson: G.lesson ? 1 : 0, retry: G.struggle || 0 }));
+  if (G.lesson && i === 0 && !G.struggle) track('tutorial_begin', {});
 }
 function setTip(txt, cls) { const t = $('#tip'); t.innerHTML = txt; t.className = cls || ''; }
 function updateHud() {
@@ -1284,12 +1357,18 @@ function winLevel() {
   }
   const coins = lines.reduce((a, x) => a + x[1], 0);
   save.coins += coins; save.st.earned += coins; save.st.clears++;
+  if (coins) coinEv(coins, L.daily ? 'daily_glide' : 'level_win');
   save.ads.since++; save.ads.fails = G.struggle; G.struggle = 0;
   persist();
   quest('clear'); if (newStars && !L.daily) quest('newstar', newStars); if (st === 3) quest('perfect');
   if (!G.usedUndo) quest('noundo'); if (!G.usedHint) quest('nohint');
   const feats = Object.keys(UNLOCK).filter(f => sc0 < UNLOCK[f].need && feat(f));
   G.win = { st, prev, before, after: total(), lines, coins, newStars, feats, run };
+  track('level_win', Object.assign(lvP(L, G.i), { stars: st, moves: G.moves, par: L.par, first: first ? 1 : 0, hint: G.usedHint ? 1 : 0, undo: G.usedUndo ? 1 : 0, seconds: Math.round((now() - G.t0) / 1000) }));
+  if (G.lesson) track('tutorial_step', { step: G.i + 1, name: 'lesson_' + (G.i + 1) + '_done' });
+  feats.forEach(f => { const k = Object.keys(UNLOCK).indexOf(f); track('tutorial_step', { step: LESSONS + k + 1, name: f + '_unlocked' }); if (f === 'shop') track('tutorial_complete', {}); });
+  if (L.daily && first) { track('daily_play', { streak: save.glide.streak, stars: st }); nativeDaily(); }
+  WORLDS.forEach((W, w) => { if (w > 0 && !save.keys[w] && W.need > before && W.need <= G.win.after) track('world_unlock', { world: w + 1, via: 'stars' }); });
   if (feats.length) paintFeat();
   updateHud();
   const g0 = G;
@@ -1325,12 +1404,13 @@ function askHint() {
     <div class="trow">${rvOk ? `<button class="pill ad" id="hAd">${ADI} Watch an ad <small>free</small></button>` : ''}<button class="pill gold" id="hCoin" ${can ? '' : 'disabled'}>Use ${camt(ECON.hint)}</button><button class="pill alt" id="hShop">Get more hints</button><button class="pill alt" data-close>Keep trying</button></div>
     ${rvOk ? `<p class="pnote">${ECON.rvHintCap - save.day.rvh} free hint ads left today.</p>` : ''}`);
   const ha = $('#hAd'); if (ha) ha.addEventListener('click', () => { closePanel(); showAd('rv', 'a free hint', ok => { if (!ok || !G) return; save.day.rvh++; persist(); const hh = bestHint(); if (hh) giveHint(hh); }); });
-  $('#hCoin').addEventListener('click', () => { if (!spend(ECON.hint)) return; closePanel(); giveHint(h); });
+  $('#hCoin').addEventListener('click', () => { if (!spend(ECON.hint, 'hint')) return; closePanel(); giveHint(h); });
   $('#hShop').addEventListener('click', () => { closePanel(); G = null; show('shop'); });
 }
 const ARROW = { U: '↑', D: '↓', L: '←', R: '→' }, DNAME = { U: 'up', D: 'down', L: 'left', R: 'right' };
 function giveHint(h) {
   G.hint = { d: h.d, r: h.r, t: now() }; G.usedHint = true; save.st.hintsUsed++; persist(); paintCoins();
+  track('hint_used', Object.assign(lvP(G.L, G.i), { moves: G.moves }));
   setTip(`<span>Hint: swipe <b>${DNAME[h.d]} ${ARROW[h.d]}</b></span>`, 'hint'); SFX.dye();
 }
 
@@ -1355,7 +1435,7 @@ $('#gMenu').addEventListener('click', () => {
     <div>The star meter shows the best result still possible. Match par for 3 stars.</div></div><div class="trow"><button class="pill" data-close>Got it</button></div>`));
   const sk = $('#mSkip'); if (sk) sk.addEventListener('click', () => {
     if (save.coins < ECON.skip) { closePanel(); return noCoins(ECON.skip); }
-    spend(ECON.skip); save.run = 0; save.skipped[G.L.id] = true; save.st.skips++; persist(); closePanel(); toast('Level skipped'); startLevel(G.i + 1);
+    spend(ECON.skip, 'skip_level'); save.run = 0; save.skipped[G.L.id] = true; save.st.skips++; persist(); closePanel(); toast('Level skipped'); startLevel(G.i + 1);
   });
   $('#mMap').addEventListener('click', () => { closePanel(); if (G && G.moves) breakRun(); leaveGame(); });
   $('#mHome').addEventListener('click', () => { closePanel(); if (G && G.moves) breakRun(); G = null; show('title'); });
@@ -1430,7 +1510,7 @@ function showWin() {
   if (unl) setTimeout(() => { if (G === g0) SFX.unlock(); }, 1100);
   paintHats($('#panel'));
   $('#panel').querySelectorAll('[data-wear]').forEach(b => b.addEventListener('click', () => { save.hat = b.dataset.wear; persist(); SFX.dye(); $('#panel').querySelectorAll('[data-wear]').forEach(x => x.textContent = x === b ? 'Wearing' : 'Wear it'); }));
-  const db = $('#oDbl'); if (db) db.addEventListener('click', () => showAd('rv', 'double coins', ok => { if (!ok) return; addCoins(coins); db.disabled = true; db.innerHTML = `${CHECK} Doubled: ${camt(coins, '+')} more`; const o = $('#oCoins'); if (o) o.textContent = coins * 2; }));
+  const db = $('#oDbl'); if (db) db.addEventListener('click', () => showAd('rv', 'double coins', ok => { if (!ok) return; addCoins(coins, 'ad_double_coins'); db.disabled = true; db.innerHTML = `${CHECK} Doubled: ${camt(coins, '+')} more`; const o = $('#oCoins'); if (o) o.textContent = coins * 2; }));
   const goNext = f => { SFX.tap(); maybeInter(f); };
   const nb = $('#oNext'); if (nb) { nb.addEventListener('click', () => goNext(() => startLevel(ni))); setTimeout(() => nb.focus({ preventScroll: true }), 50); }
   const sl = $('#oSel'); if (sl) sl.addEventListener('click', () => goNext(() => { closePanel(); G = null; show('map'); }));
@@ -1442,6 +1522,7 @@ function showWin() {
 }
 function showFail() {
   if (!G.failed) return;
+  track('level_fail', Object.assign(lvP(G.L, G.i), { reason: 'splash', moves: G.moves }));
   const who = G.fallA.ks.length;
   hardPanel(`${HOMEB}<h2>Splash!</h2><p>${who > 1 ? 'Two Slipkins' : 'A Slipkin'} slid into the water. Undo to take that move back.</p>
     <div class="trow"><button class="pill" id="oUndo">Undo move</button><button class="pill alt" id="oHint">${BULB} Undo and get a hint</button><button class="pill alt" id="oRe">Restart level</button></div>`);
@@ -2178,7 +2259,7 @@ function drawScene(t) {
 }
 $('#tVer').textContent = VERSION;
 
-window.slipkins = { fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, home: () => { closePanel(); G = null; show("title"); } };
+window.slipkins = { fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, adDone, notifyResult, showAd, home: () => { closePanel(); G = null; show("title"); } };
 /* ---------- boot ---------- */
 function boot(d) {
   if (d && d.save && d.save.v === 2) { save = loadSave(d.save); persist(); paintSnd(); }

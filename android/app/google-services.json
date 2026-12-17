@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "539008061910",
+    "project_id": "slipkins-ec5e3",
+    "storage_bucket": "slipkins-ec5e3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:539008061910:android:a6ecb51761bb7db24c9477",
+        "android_client_info": {
+          "package_name": "com.neurodicted.slipkins"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVVm2qZoxm1Y3xVSr28g4AytroRTMg_vs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -8,7 +8,9 @@ An ice-sliding puzzle game. Every swipe sends all the critters gliding across th
 - **First minutes:** the first three levels are short lessons with a pointer, and Coins, Daily and the Shop unlock one at a time over the first six levels.
 - **Coins and rewards:** coins for every clear and new star, a star chest every 15 stars, a 3-level win streak (coins and a free hint), daily quests, a 7-day gift and the Daily Glide puzzle with its own streak.
 - **Hats and trails:** star hats unlock as your star total grows, more hats and trails are bought with coins.
-- **Shop and ads are demos:** the in-app purchases and ads are clearly labelled mocks. Nothing is charged and no ad network is used.
+- **Shop is a demo, ads are Google test ads:** in-app purchases are clearly labelled mocks and nothing is charged. In the Android app the game's ad spots (map banner, between-level ad, rewarded ads) show Google's sample AdMob test ads; in a browser they stay labelled demo ads.
+- **Daily reminder (Android):** after the player has tried the Daily Glide, the game asks once whether to send a reminder around 7 PM on days it hasn't been played. Android's notification permission is only asked after they say yes.
+- **Firebase (Android):** game events go to Firebase Analytics, crashes and page errors to Crashlytics, and the app reads Remote Config and gets a Cloud Messaging token for later pushes.
 - **Saved on the device:** stars, coins, opened worlds, hats, trails, streaks and settings.
 
 The version number shows on the title screen and in the pause menu.
@@ -21,7 +23,7 @@ The version number shows on the title screen and in the pause menu.
 | `android/` | Android app that runs the game offline in a WebView, portrait only. |
 | `scripts/build-android-web.js` | Builds the game and copies an offline copy (bundled fonts, no network) into `android/app/src/main/assets/www/`. |
 | `.github/workflows/android.yml` | Builds the debug APK on every push to `main`. |
-| `.github/workflows/emulator-check.yml` | After each APK build, installs it on an Android 15 emulator, swipes and plays the first six levels, checks the back button and that saves survive a restart (`scripts/emulator-check.js`). Screenshots are kept as the `emulator-check` artifact. |
+| `.github/workflows/emulator-check.yml` | After each APK build, installs it on an Android 15 emulator, swipes and plays the first six levels, checks the back button, that saves survive a restart, that game events reach the log, that test ads load or fail without a crash and that the daily reminder can be posted (`scripts/emulator-check.js`). Screenshots are kept as the `emulator-check` artifact. |
 
 ## Play in a browser
 
@@ -60,13 +62,18 @@ Or open the `android/` folder in Android Studio and press Run.
 
 ### How the app works
 
-- `MainActivity` hosts a WebView that serves `assets/www` at `https://appassets.androidplatform.net/`, a reserved address that never touches the network. The app has no internet permission.
+- `MainActivity` hosts a WebView that serves `assets/www` at `https://appassets.androidplatform.net/`, a reserved address that never touches the network. The page itself never loads anything from the internet; the app's internet permission is for Firebase and ads.
+- The page talks to the app through `window.SlipkinsNative` (`logEvent`, `showAd`, `banner`, `enableReminders`, `remindState`, `dailyState`, `jsError`). In a browser that object doesn't exist and the game falls back to its demo ads.
+- `Events` sends each game event to Firebase Analytics and writes it to the log under the tag `SlipkinsEvent` (`adb logcat -s SlipkinsEvent`). `Ads` uses Google's sample AdMob ids, which always serve test ads; swap the ids in `Ads.java` and `admob_app_id` in `strings.xml` once an ad network is chosen. `Reminder` posts the daily notification.
+- The emulator check starts the app with `--ez ci true`, which turns Firebase collection off for that run so test plays don't count in the real numbers.
 - Swipes and taps go straight to the page. The back button goes from a level to level select, then to the title, then out of the app.
 - The page follows the phone's light or dark mode. Text size is fixed so system font scaling can't break the board layout.
 - Needs Android 8.0 or newer with an up-to-date Android System WebView (Chrome 123+), which Play keeps current on most phones.
 
 ### Before a store release
 
-- Pick the final name and application id. The id (`com.mayankbihani.slipkins`) can't change once the app is on Google Play.
+- The application id is `com.neurodicted.slipkins` (since v3.14; older test builds used `com.mayankbihani.slipkins` and install as a separate app). It can't change once the app is on Google Play.
+- `android/app/google-services.json` is the Firebase config for project `slipkins-ec5e3`. Its API key is not a secret, but it can be limited to this Android app in Google Cloud console > Credentials.
+- Replace the test ad ids with real ones, and add a privacy policy that mentions Firebase and ads.
 - Create a release signing key and a `release` signing config, then build an App Bundle with `./gradlew bundleRelease`.
 - Bump `versionCode` and `versionName` in `android/app/build.gradle` for every upload.
