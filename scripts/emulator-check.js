@@ -39,6 +39,12 @@ async function launch() {
   await sleep(6000);
   return devtools();
 }
+
+// How moves animate in this WebView: frames per second, how many frames a slide lasts, the reduced-motion setting and any drawing error.
+const motionProbe = key => `new Promise(res => { const s = window.slipkins; let frames = 0, live = 0, first = -1, lastA = -1; const t0 = performance.now();
+  const f = () => { frames++; const tt = performance.now() - t0; if (s.G && s.G.anim) { live++; if (first < 0) first = tt; lastA = tt; } if (tt < 1000) requestAnimationFrame(f); else res(JSON.stringify({ fps: frames, slideFrames: live, slideMs: first < 0 ? 0 : Math.round(lastA - first), reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, trail: s.save.trail, err: window.__tickErr || '' })); };
+  requestAnimationFrame(f); setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true })), 60); })`;
+const KEYS = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
 const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number); adb('shell', 'input', 'swipe', String(w >> 1), String(Math.round(h * .6)), String(w >> 1), String(Math.round(h * .4)), '180'); };
 
 (async () => {
@@ -69,7 +75,8 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   // Levels 2 to 6 by keyboard moves from the built-in solver, to reach coins and the win streak
   for (let k = 2; k <= 6; k++) {
     await ev("document.getElementById('oNext').click()"); await sleep(1200);
-    const sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol');
+    let sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol');
+    if (k === 2) { const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations off: ' + JSON.stringify(m)); ok(!m.err, 'no drawing error while a Slipkin slides' + (m.err ? ': ' + m.err : '')); ok(m.slideFrames >= 6, `a slide is drawn over several frames with animations off (${m.slideFrames} frames, ${m.slideMs} ms)`); await sleep(1500); sol = sol.slice(1); }
     for (const d of sol) { await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify({ U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' }[d])}, bubbles: true }))`); await sleep(450); }
     await sleep(2200);
     ok(await ev(`window.slipkins.G.i === ${k - 1} && window.slipkins.G.done`), `level ${k} solved at par (${sol.length} moves)`);
@@ -116,9 +123,12 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   // Saves survive closing the app
   const stars = await ev('window.slipkins.total()');
   ws.close(); adb('shell', 'am', 'force-stop', APP); await sleep(1500);
+  for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) adb('shell', 'settings', 'put', 'global', k, '1');
   ({ ws, ev, send } = await launch());
   ok(await ev('window.slipkins.total()') === stars && stars >= 6, `stars kept after the app is closed and opened again (${stars})`);
   shot('6-relaunch');
+  await ev("document.getElementById('play').click()"); await sleep(1500);
+  { const sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol'); const m = JSON.parse(await ev(motionProbe(KEYS[sol[0]]))); say('motion with animations on: ' + JSON.stringify(m)); ok(!m.err && m.slideFrames >= 6, `a slide is drawn over several frames with animations on (${m.slideFrames} frames, ${m.slideMs} ms)`); }
 
   const lc = adb('logcat', '-d');
   const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: .*Exception/.test(l));

@@ -2070,7 +2070,7 @@ function drawHint(t) {
 let last = now();
 function frame(t) {
   requestAnimationFrame(frame);
-  try { tick(t); } catch (e) { if (G && G.anim) { try { finishMove(); } catch (_) { G.anim = null; } } }
+  try { tick(t); } catch (e) { if (!window.__tickErr) { window.__tickErr = String(e && e.stack || e).slice(0, 600); try { console.error('Slipkins frame error', e); } catch (_) {} } if (G && G.anim) { try { finishMove(); } catch (_) { G.anim = null; } } }
 }
 function tick(t) {
   const dt = Math.min(50, Math.max(0, t - last)); last = t;
