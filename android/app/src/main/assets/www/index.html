@@ -252,9 +252,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 .panel .trow{margin-top:14px;flex-direction:column;align-items:stretch;gap:10px}
 .panel .trow.stick{position:sticky;bottom:-20px;z-index:3;margin:12px -20px -20px;padding:12px 16px 16px;background:var(--card);border-radius:0 0 28px 28px;flex-direction:row;flex-wrap:nowrap;gap:10px;box-shadow:0 -12px 14px -12px rgba(0,20,40,.35)}
 .panel .trow.stick .phomeb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.pill.ad.wad{width:100%;margin-top:10px;white-space:nowrap;font-size:17px;padding:0 14px}
 .panel .trow.stick .pill{flex:1.35 1 0;min-width:0;padding:0 10px;font-size:17px;line-height:1.1}.panel .trow.stick .pill.alt{flex:1 1 0;font-size:15px}
 .panel .trow.stick .pill.phomeb{flex:none;width:50px;min-width:50px;padding:0}
+.panel .trow.stick{flex-wrap:wrap}.panel .trow.stick .pill.ad.wad{flex:1 0 100%;min-height:46px;white-space:nowrap;font-size:17px;padding:0 14px}
 .panel .pnote{font-size:13px;color:var(--ink2);margin:10px 0 0}
 .stars{display:flex;justify-content:center;gap:6px;margin:12px 0 2px}
 .stars svg{width:56px;height:56px;transform:scale(0)}
@@ -1524,9 +1524,8 @@ function showWin() {
     <p>${msg}</p>
     ${unl}${note}
     ${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}<div class="tot"><span class="camt">${COIN}<span id="oCoins">0</span></span><span style="font-size:14px;color:var(--ink2);font-family:Nunito">${L.daily ? 'streak ' + save.glide.streak : 'coins earned'}</span></div>${runPips(wi.run)}</div>` : ''}
-    ${coins >= 10 && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}
     ${!L.daily && !les ? winBars(before, after) : ''}
-    <div class="trow stick">${HOMEF}${next}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+    <div class="trow stick">${coins >= 10 && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
   $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.35 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
   const g0 = G; let shown = 0;
