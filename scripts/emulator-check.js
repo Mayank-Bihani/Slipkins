@@ -27,20 +27,28 @@ async function devtools() {
   let pages = [];
   for (let t = 0; t < 20 && !pages.length; t++) { try { pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter(p => p.type === 'page'); } catch (e) {} if (!pages.length) await sleep(1000); }
   const ws = new WebSocket(pages[0].webSocketDebuggerUrl);
+  const pagesInfo = JSON.stringify(pages.map(p => [p.url.slice(-40), p.title, p.attached, JSON.parse(p.description || '{}').visible]));
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0; const pend = {};
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } };
   // every DevTools call gets a time limit, so a stalled page fails the check instead of hanging the job
   const send = (method, params = {}, ms = 30000) => new Promise((r, j) => { const i = ++id; const to = setTimeout(() => { delete pend[i]; j(new Error('DevTools gave no answer in ' + ms / 1000 + 's to ' + method + ' ' + String(params.expression || '').slice(0, 60))); }, ms); pend[i] = m => { clearTimeout(to); r(m); }; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async x => { const m = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (m.result.exceptionDetails) throw new Error(x + ': ' + JSON.stringify(m.result.exceptionDetails)); return m.result.result.value; };
-  return { ws, ev, send };
+  return { ws, ev, send, pages: pagesInfo };
 }
 // The WebView's DevTools socket sometimes accepts a connection but never answers; reconnect until a simple call works.
 async function devtoolsReady() {
-  for (let k = 1; k <= 4; k++) { const c = await devtools(); try { await c.send('Runtime.evaluate', { expression: '1', returnByValue: true }, 10000); return c; } catch (e) { say('DevTools not answering, reconnecting (' + k + ')'); try { c.ws.close(); } catch (_) {} await sleep(3000); } }
+  for (let k = 1; k <= 4; k++) { const c = await devtools(); try { await c.send('Runtime.evaluate', { expression: '1', returnByValue: true }, 10000); return c; } catch (e) { say('DevTools not answering, reconnecting (' + k + '); pages: ' + c.pages); try { c.ws.close(); } catch (_) {} await sleep(3000); } }
+  const sh = c => { try { return adb('shell', ...c); } catch (e) { return String(e.message).slice(0, 300); } };
+  say('screen: ' + sh(['dumpsys', 'power']).split('\n').filter(l => /mWakefulness=|mHoldingDisplay/.test(l)).join(' ').trim());
+  say('top activity: ' + sh(['dumpsys', 'activity', 'activities']).split('\n').filter(l => /topResumedActivity|mResumedActivity/.test(l)).join(' ').trim());
+  say('busy: ' + sh(['top', '-b', '-n', '1']).split('\n').slice(4, 12).join(' | '));
+  say('log: ' + adb('logcat', '-d').split('\n').filter(l => /chromium|Console|slipkins/i.test(l)).slice(-15).join(' | '));
   throw new Error('DevTools never answered');
 }
 async function launch() {
+  // keep the screen on and unlocked: a stopped activity can freeze the WebView and its DevTools
+  for (const c of [['svc', 'power', 'stayon', 'true'], ['input', 'keyevent', 'KEYCODE_WAKEUP'], ['wm', 'dismiss-keyguard']]) { try { adb('shell', ...c); } catch (e) {} }
   adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity');
   await sleep(6000);
   return devtoolsReady();
