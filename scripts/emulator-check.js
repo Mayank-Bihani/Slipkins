@@ -46,6 +46,10 @@ const motionProbe = key => `new Promise(res => { const s = window.slipkins; let 
   requestAnimationFrame(f); setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true })), 60); })`;
 // a slide that jumped shows 0 frames; one that glides shows about as many frames as fit in its planned length (the emulator draws slowly)
 const glideFrames = m => Math.max(1, Math.floor(m.plannedMs * m.fps / 1000) - 1);
+// v3.12 win screen layout: is an element fully visible above the pinned bottom row?
+const clearOfBar = sel => `(() => { const p = document.getElementById('panel'), e = document.querySelector(${JSON.stringify(sel)}), bar = p.querySelector('.trow.stick'); if (!e) return 'missing'; const r = e.getBoundingClientRect(), pr = p.getBoundingClientRect(), b = bar.getBoundingClientRect(); return r.top >= pr.top && r.bottom <= b.top + 1 ? 'ok' : 'top ' + Math.round(r.top) + ' bottom ' + Math.round(r.bottom) + ' bar top ' + Math.round(b.top); })()`;
+const homeOk = "(() => { const h = document.getElementById('oHome'); if (!h) return 'no Home'; if (!h.closest('.trow.stick')) return 'Home not in the pinned row'; const r = h.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && (t === h || h.contains(t)) ? 'ok' : 'Home off screen, top ' + Math.round(r.top); })()";
+const adOneLine = "(() => { const b = document.getElementById('oDbl'); if (!b) return 'no ad button'; const r = b.getBoundingClientRect(); return r.height < 62 && b.scrollWidth <= b.clientWidth + 1 ? 'ok' : 'height ' + Math.round(r.height) + ' text ' + b.scrollWidth + ' of ' + b.clientWidth + ': ' + b.textContent.trim(); })()";
 const KEYS = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
 const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number); adb('shell', 'input', 'swipe', String(w >> 1), String(Math.round(h * .6)), String(w >> 1), String(Math.round(h * .4)), '180'); };
 
@@ -100,10 +104,15 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   for (const [wd, ht] of [[390, 664], [375, 560]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: wd, height: ht, deviceScaleFactor: 3, mobile: true });
     await sleep(600);
+    await ev("document.getElementById('panel').scrollTop = 0"); await sleep(200);
+    ok(await ev(homeOk) === 'ok', `Home is pinned with the bottom buttons at ${wd}x${ht}: ` + await ev(homeOk));
+    ok(await ev(clearOfBar('#oDbl')) === 'ok', `Watch ad button is fully above the pinned buttons without scrolling at ${wd}x${ht}: ` + await ev(clearOfBar('#oDbl')));
+    ok(await ev(adOneLine) === 'ok', `Watch ad label fits on one line at ${wd}x${ht}: ` + await ev(adOneLine));
     // make the win screen as tall as it gets: a world opening, a new hat and a feature unlock on top of the bars
-    await ev("(() => { const p = document.getElementById('panel'), row = p.querySelector('.trow'); if (!p.querySelector('.unl.xtra')) for (let k = 0; k < 3; k++) { const u = document.createElement('div'); u.className = 'unl xtra'; u.innerHTML = '<div class=\"wnum\" style=\"background:#cf3c55\">' + (k + 6) + '</div><div><b>Summit Storm is open</b><span>Three Slipkins and every trick at once.</span></div>'; p.insertBefore(u, row); } return 1; })()");
+    await ev("(() => { const p = document.getElementById('panel'), row = p.querySelector('.trow'); if (!p.querySelector('.unl.xtra')) for (let k = 0; k < 3; k++) { const u = document.createElement('div'); u.className = 'unl xtra'; u.innerHTML = '<div class=\"wnum\" style=\"background:#cf3c55\">' + (k + 6) + '</div><div><b>Summit Storm is open</b><span>Three Slipkins and every trick at once.</span></div>'; p.insertBefore(u, p.querySelector('.earn') || row); } p.scrollTop = 0; return 1; })()");
     await sleep(400);
     ok(await ev(nextOnScreen) === 'ok', `Next level button is on screen at ${wd}x${ht} with a very tall win screen: ` + await ev(nextOnScreen));
+    ok(await ev(clearOfBar('#panel .unl')) === 'ok', `a new world or hat note shows without scrolling at ${wd}x${ht}: ` + await ev(clearOfBar('#panel .unl')));
     ok(await ev("(() => { const n = document.querySelector('#panel .unl.xtra .wnum').getBoundingClientRect(); return Math.abs(n.width - n.height) < 2; })()"), `world badge stays round at ${wd}x${ht}`);
     if (ht === 560) { // a real finger swipe up on the win screen scrolls it (v3.11: the game used to block this during a level)
       const r = JSON.parse(await ev("(() => { const p = document.getElementById('panel'); p.scrollTop = 0; const b = p.getBoundingClientRect(); return JSON.stringify({ x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height * 0.6), room: p.scrollHeight - p.clientHeight }); })()"));
@@ -114,11 +123,21 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
       const top = await ev("document.getElementById('panel').scrollTop");
       say(`win screen scroll: room ${r.room}px, scrolled ${top}px`);
       ok(r.room <= 0 || top > 0, `the win screen scrolls with a finger swipe at ${wd}x${ht} (scrolled ${top}px of ${r.room}px)`);
+      ok(await ev(homeOk) === 'ok', `Home stays on screen after scrolling the win screen at ${wd}x${ht}: ` + await ev(homeOk));
     }
     const pic = await send('Page.captureScreenshot', { format: 'png' });
     if (pic.result && pic.result.data) fs.writeFileSync(`${OUT}/4b-win-${wd}x${ht}.png`, Buffer.from(pic.result.data, 'base64'));
   }
   await ev("document.querySelectorAll('#panel .unl.xtra').forEach(u => u.remove()), 1");
+  await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 560, deviceScaleFactor: 3, mobile: true }); await sleep(600);
+  { await ev("document.getElementById('panel').scrollTop = 400"); const was = await ev("document.getElementById('panel').scrollTop");
+    await ev("document.getElementById('oAgain').click()"); await sleep(1200);
+    const sol = await ev('solve(window.slipkins.G.L.g, window.slipkins.G.L.cr).sol');
+    for (const d of sol) { await ev(`dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify('')} || ${JSON.stringify(KEYS)}[${JSON.stringify(d)}], bubbles: true }))`); await sleep(450); }
+    let t = 0; while (await ev("document.getElementById('ov').hidden") && t++ < 20) await sleep(300);
+    await sleep(800);
+    const top = await ev("document.getElementById('panel').scrollTop");
+    ok(was > 0 && top === 0 && await ev(clearOfBar('#panel h2')) === 'ok', `the next win screen opens at the top with its title showing (was scrolled ${was}px, now ${top}px)`); }
   await send('Emulation.clearDeviceMetricsOverride'); await sleep(600);
 
   // Phone back button: level complete -> map
