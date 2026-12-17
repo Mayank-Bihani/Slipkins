@@ -209,7 +209,8 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   ok(await ev("!!window.SlipkinsNative && document.documentElement.classList.contains('native')"), 'the game finds the app (window.SlipkinsNative)');
   // the game's let/const live inside its script block, so the page is driven through window.slipkins, its functions and the screen
   await ev("(() => { window.slipkins.save.coins = 5000; window.slipkins.home(); show('closet'); return 1; })()"); await sleep(1200);
-  const buyFirst = sel => `(() => { for (const b of document.querySelectorAll('#closetBody ${sel}')) { b.click(); const t = document.getElementById('tBuy'); if (t) { t.click(); return b.getAttribute('${sel.slice(1, -1)}'); } if (!document.getElementById('ov').hidden) closePanel(); } return 'none'; })()`;
+  // tap tiles one by one (owned ones rebuild the closet, so the list is read again each time) until one offers a purchase, then buy it
+  const buyFirst = sel => `(() => { const all = () => document.querySelectorAll('#closetBody ${sel}'), n = all().length; for (let i = 0; i < n; i++) { if (document.getElementById('closet').hidden) show('closet'); const b = all()[i]; if (!b) continue; b.click(); const t = document.getElementById('tBuy'); if (t && !document.getElementById('ov').hidden) { const id = b.getAttribute('${sel.slice(1, -1)}'); t.click(); return id; } } return 'none'; })()`;
   say('hat bought: ' + await ev(buyFirst('[data-h]'))); await sleep(800);
   await ev("(() => { closePanel(); const t = document.querySelector('#closet [data-tab=\"trails\"]'); t && t.click(); return 1; })()"); await sleep(600);
   say('trail bought: ' + await ev(buyFirst('[data-t]'))); await sleep(1500);
@@ -251,7 +252,7 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   const notif = adb('shell', 'dumpsys', 'notification', '--noredact');
   ok(/pkg=com\.neurodicted\.slipkins/.test(notif) && /Daily Glide|streak/.test(notif), 'the reminder shows in the notification shade');
   adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(1500); shot('11-notification'); adb('shell', 'cmd', 'statusbar', 'collapse'); await sleep(800);
-  const push = tagLog('SlipkinsPush').map(l => l.replace(/^.*SlipkinsPush: /, '').replace(/(token ready: ).{12}.*/, '$1(token)'));
+  const push = tagLog('SlipkinsPush').map(l => l.replace(/^.*SlipkinsPush: /, '').replace(/(token ready: |new FCM token: ).*/, '$1(token)'));
   say('push: ' + (push.join(' | ') || 'nothing logged'));
   say('remote config: ' + (tagLog('SlipkinsApp').map(l => l.replace(/^.*SlipkinsApp: /, '')).join(' | ') || 'nothing logged'));
 
