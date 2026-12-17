@@ -206,11 +206,12 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
 
   // v3.14: the app bridge, Firebase events in the debug log, the demo ads and the daily reminder
   ok(await ev("!!window.SlipkinsNative && document.documentElement.classList.contains('native')"), 'the game finds the app (window.SlipkinsNative)');
-  await ev("(() => { closePanel(); G = null; save.coins = 5000; persist(); show('closet'); return 1; })()"); await sleep(1200);
-  await ev("(() => { const b = [...document.querySelectorAll('#closetBody [data-h]')].find(b => { const h = HATS.find(x => x.id === b.dataset.h); return h && h.price; }); b.click(); return 1; })()"); await sleep(600);
-  await ev("document.getElementById('tBuy').click(), 1"); await sleep(800);
-  await ev("(() => { closetTab = 'trails'; buildCloset(); const b = [...document.querySelectorAll('#closetBody [data-t]')].find(b => !trailOwned(b.dataset.t)); b && b.click(); return 1; })()"); await sleep(600);
-  await ev("(() => { const b = document.getElementById('tBuy'); b && b.click(); return 1; })()"); await sleep(1500);
+  // the game's let/const live inside its script block, so the page is driven through window.slipkins, its functions and the screen
+  await ev("(() => { window.slipkins.save.coins = 5000; persist(); window.slipkins.home(); show('closet'); return 1; })()"); await sleep(1200);
+  const buyFirst = sel => `(() => { for (const b of document.querySelectorAll('#closetBody ${sel}')) { b.click(); const t = document.getElementById('tBuy'); if (t) { t.click(); return b.getAttribute('${sel.slice(1, -1)}'); } if (!document.getElementById('ov').hidden) closePanel(); } return 'none'; })()`;
+  say('hat bought: ' + await ev(buyFirst('[data-h]'))); await sleep(800);
+  await ev("(() => { closePanel(); const t = document.querySelector('#closet [data-tab=\"trails\"]'); t && t.click(); return 1; })()"); await sleep(600);
+  say('trail bought: ' + await ev(buyFirst('[data-t]'))); await sleep(1500);
   shot('7-closet');
   const evs = events();
   say('events in the debug log: ' + [...new Set(evs.map(e => e.name))].join(', '));
@@ -229,14 +230,14 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   shot('8-demo-ad');
   await sleep(5800); await ev("(() => { const x = document.getElementById('adX'); x && x.click(); return 1; })()"); await sleep(1000);
   ok(await ev("document.getElementById('ad').hidden && window.__adRes === 'true'"), 'the demo rewarded ad closes and pays its reward (' + await ev('window.__adRes') + ')');
-  await ev("(() => { save.fast = true; persist(); closePanel(); show('map'); return 1; })()"); await sleep(1200);
+  await ev("(() => { window.slipkins.save.fast = true; persist(); closePanel(); show('map'); return 1; })()"); await sleep(1200);
   ok(await ev("!document.getElementById('banner').hidden && getComputedStyle(document.querySelector('#banner > *')).visibility !== 'hidden'"), 'the demo banner strip shows on the map');
   shot('9-map-demo-banner');
-  await ev("(() => { save.fast = false; persist(); show('title'); return 1; })()"); await sleep(800);
+  await ev("(() => { window.slipkins.save.fast = false; persist(); show('title'); return 1; })()"); await sleep(800);
 
   // daily reminder: the game asks once the Daily Glide was played; Android's permission is granted here as a tester would
   try { adb('shell', 'pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS'); } catch (e) { say('grant failed: ' + e.message.slice(0, 120)); }
-  await ev("(() => { closePanel(); G = null; save.glide.last = today(); persist(); show('daily'); return 1; })()"); await sleep(2200);
+  await ev("(() => { window.slipkins.save.glide.last = today(); persist(); window.slipkins.home(); show('daily'); return 1; })()"); await sleep(2200);
   const asked = await ev("!!document.getElementById('nYes')");
   ok(asked, 'the reminder question shows after the Daily Glide was played');
   shot('10-reminder-ask');
