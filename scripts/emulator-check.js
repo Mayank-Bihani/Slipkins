@@ -66,8 +66,13 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   await ev("document.getElementById('play').click()"); await sleep(1500);
   ok(await ev("!document.getElementById('game').hidden && window.slipkins.G.i === 0"), 'Play opens level 1');
   shot('2-level1');
+  await ev("(() => { window.__touch = []; ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchend'].forEach(t => addEventListener(t, e => { if (window.__touch.length < 40) window.__touch.push(t + (e.defaultPrevented ? '!' : '') + '@' + Math.round(e.clientY || (e.touches && e.touches[0] && e.touches[0].clientY) || 0)); }, true)); return 1; })()");
   swipeUp(); await sleep(3000);
   const m1 = await ev('window.slipkins.G.moves');
+  if (m1 < 1) {
+    say('after swipe: ' + await ev("JSON.stringify({ touch: window.__touch, anim: !!(window.slipkins.G && window.slipkins.G.anim), ov: document.getElementById('ov').hidden, ad: document.getElementById('ad').hidden, err: window.__tickErr || '', screen: document.querySelector('#game').hidden })"));
+    swipeUp(); await sleep(3000); say('second swipe moves: ' + await ev('window.slipkins.G.moves') + ' ' + await ev('JSON.stringify(window.__touch.slice(-12))'));
+  }
   ok(m1 >= 1, 'a real swipe on the screen moves the Slipkins (moves: ' + m1 + ')');
   ok(/Lesson 1 done/.test(await ev("document.getElementById('panel').textContent")), 'level 1 is solved by that swipe');
   shot('3-level1-done');
