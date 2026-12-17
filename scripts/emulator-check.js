@@ -26,8 +26,9 @@ async function devtools() {
   adb('forward', 'tcp:9222', 'localabstract:' + sock);
   let pages = [];
   // only the game's own page: other WebViews (an ad SDK's, for one) can show up in the same app
-  for (let t = 0; t < 20 && !pages.length; t++) { try { pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter(p => p.type === 'page' && /appassets\.androidplatform\.net/.test(p.url)); } catch (e) {} if (!pages.length) await sleep(1000); }
-  if (!pages.length) throw new Error('the game page never showed up in DevTools');
+  let seen = [];
+  for (let t = 0; t < 40 && !pages.length; t++) { try { seen = await (await fetch('http://127.0.0.1:9222/json')).json(); pages = seen.filter(p => p.type === 'page' && /appassets\.androidplatform\.net/.test(p.url)); } catch (e) {} if (!pages.length) await sleep(1000); }
+  if (!pages.length) throw new Error('the game page never showed up in DevTools; seen: ' + JSON.stringify(seen.map(p => [p.type, p.url.slice(0, 80)])) + '; app running: ' + (adb('shell', 'pidof', APP).trim() || 'no'));
   const ws = new WebSocket(pages[0].webSocketDebuggerUrl);
   const pagesInfo = JSON.stringify(pages.map(p => [p.url.slice(-40), p.title, p.attached, JSON.parse(p.description || '{}').visible]));
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
@@ -261,4 +262,4 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   ok(!jsErr.length, 'no page errors in the log' + (jsErr.length ? ': ' + jsErr.slice(0, 3).join(' | ') : ''));
   fs.writeFileSync(`${OUT}/logcat.txt`, lc);
   ws.close(); done();
-})().catch(e => { ok(false, 'check stopped: ' + e.message); try { shot('error'); } catch (x) {} done(); });
+})().catch(e => { ok(false, 'check stopped: ' + e.message); try { shot('error'); } catch (x) {} try { const lc = adb('logcat', '-d'); fs.writeFileSync(`${OUT}/logcat.txt`, lc); say('last app log: ' + lc.split('\n').filter(l => /Slipkins|AndroidRuntime|FATAL|chromium/.test(l)).slice(-25).join(' | ')); } catch (x) {} done(); });
