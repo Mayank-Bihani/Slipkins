@@ -13,11 +13,21 @@ android {
         applicationId 'com.neurodicted.slipkins'
         minSdk 26
         targetSdk 35
-        versionCode 10
-        versionName '3.15'
+        versionCode 11
+        versionName '3.16'
     }
 
     signingConfigs {
+        // Play upload key for release builds. Never committed: the release workflow writes the keystore
+        // from GitHub repo secrets and passes these four values as environment variables.
+        if (System.getenv('SLIPKINS_UPLOAD_STORE_FILE')) {
+            release {
+                storeFile file(System.getenv('SLIPKINS_UPLOAD_STORE_FILE'))
+                storePassword System.getenv('SLIPKINS_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('SLIPKINS_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('SLIPKINS_UPLOAD_KEY_PASSWORD')
+            }
+        }
         // A fixed debug key kept in the repo, so every build (local or CI) can be
         // installed over the last one without uninstalling and losing saved progress.
         // Not for release builds.
@@ -35,6 +45,7 @@ android {
         }
         release {
             minifyEnabled false
+            if (System.getenv('SLIPKINS_UPLOAD_STORE_FILE')) signingConfig signingConfigs.release
         }
     }
 

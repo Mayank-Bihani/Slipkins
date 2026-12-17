@@ -1,4 +1,4 @@
-// Level list for Slipkins. w is the world (0 Frosty Shallows, 1 Thin Ice, 2 Berry Hollow, 3 Glacier Gorge, 4 Aurora Fields, 5 Summit Storm, 6 Windy Pass, 7 Portal Peaks, 8 Crackle Lake, 9 Gatehouse, 10 Ice Quarry, 11 Frost Crown).
+// Level list for Slipkins. w is the world (0 Frosty Shallows, 1 Thin Ice, 2 Berry Hollow, 3 Glacier Gorge, 4 Aurora Fields, 5 Summit Storm, 6 Windy Pass, 7 Portal Peaks, 8 Crystal Lake, 9 Gatehouse, 10 Ice Quarry, 11 Frost Crown).
 // id is the save key for a level's stars, so keep it when a level is edited or moved.
 // hard: 1 marks a hard level (HARD tag on the map, extra coins on the first clear).
 // par and the demo direction are filled in by build.js from the solver.
@@ -251,7 +251,7 @@ module.exports = [
     g: ['2.##1.', '.m#..#', '....##', '..p.o.', '.###.m', 'p.#...', 'm.m.#.', '....mo'], cr: [[1, 7, 0], [5, 0, 1]] },
   { id: 'n1icmgrg', w: 7, n: 'Event horizon', tip: 'Hard level. Take your time, and undo is free.', hard: 1,
     g: ['1mm..', '.#...', '..##.', '.#.2.', '##..p', '..m.#', '.##p.'], cr: [[4, 2, 0], [1, 2, 1]] },
-  // World 9: Crackle Lake
+  // World 9: Crystal Lake
   { id: 'nh0jh86', w: 8, n: 'Thin crust', tip: 'Cracked ice holds once. When a Slipkin slides off it, it breaks into a hole.',
     g: ['....c.2', '....c.#', '.c#....', '...c...', '.......', '.....c1', '..##.#.'], cr: [[0, 4, 0], [4, 3, 1]] },
   { id: 'ndti1m9', w: 8, n: 'Snap', tip: '',
@@ -274,7 +274,7 @@ module.exports = [
     g: ['c..1#.2', 'c..mm..', '..#c...', '.#...cc', 'c##.cc.', '.#.##..', '.c.m..#'], cr: [[5, 2, 0], [6, 4, 1]] },
   { id: 'n1b69ai6', w: 8, n: 'Fracture', tip: '',
     g: ['..c..', '..#c.', 'mm...', 'o....', '....#', '.2#.1'], cr: [[0, 1, 0], [4, 1, 1]] },
-  { id: 'nblsmju', w: 8, n: 'Crackle', tip: '',
+  { id: 'nblsmju', w: 8, n: 'Crunch', tip: '',
     g: ['12.o#.', 'c.....', 'c#...m', '...c.c', 'cc....', '#.....', '...mc#'], cr: [[2, 5, 0], [5, 1, 1]] },
   { id: 'nwgxfuh', w: 8, n: 'Breakup', tip: '',
     g: ['1..c...', '.m.....', '.c.cc.m', '....c..', '.....c#', '...c.#2', '#..#..c'], cr: [[1, 3, 0], [2, 0, 1]] },

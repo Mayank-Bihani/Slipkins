@@ -87,7 +87,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #nav button.on::after{content:'';position:absolute;bottom:2px;width:22px;height:4px;border-radius:9px;background:var(--accent)}
 #banner{position:absolute;left:0;right:0;bottom:calc(var(--navh) + env(safe-area-inset-bottom,0px));height:52px;display:flex;align-items:center;justify-content:center;gap:10px;background:repeating-linear-gradient(135deg,light-dark(#f2f2f2,#22313f) 0 10px,light-dark(#e9e9e9,#1c2a37) 10px 20px);border-top:1px dashed var(--ink2);font-size:13px;color:var(--ink2);z-index:4}
 #banner b{color:var(--ink)}
-html.nativeads #banner{background:none;border-top:0}html.nativeads #banner>*{visibility:hidden}
+html.store .nostore{display:none}html.nativeads #banner{background:none;border-top:0}html.nativeads #banner>*{visibility:hidden}
 /* map */
 .chest{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:var(--card);box-shadow:0 4px 0 var(--shadow);margin:0 0 16px}
 .chest .cw{flex:1;line-height:1.2}.chest .cw b{font:600 17px Fredoka,sans-serif;display:block}.chest .cw span{font-size:13.5px;color:var(--ink2)}
@@ -328,7 +328,7 @@ html.nativeads #banner{background:none;border-top:0}html.nativeads #banner>*{vis
 
 <section id="shop" class="screen hub" hidden>
   <div class="bar">
-    <div class="mid"><b>Shop <span class="demo-tag">Demo</span></b><span>Mock purchases and ads, no real payments</span></div>
+    <div class="mid"><b>Shop <span class="demo-tag nostore">Demo</span></b><span class="nostore">Mock purchases and ads, no real payments</span></div>
     <button class="cpill" data-shop></button>
   </div>
   <div class="scroll"><div class="wrap" id="shopBody"></div></div>
@@ -385,7 +385,7 @@ const COL = [
 ];
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const VERSION = 'v3.15'; // keep in step with the Slipkins changelog doc
+const VERSION = 'v3.16'; // keep in step with the Slipkins changelog doc
 
 /* ---------- worlds, hats, trails ---------- */
 const WORLDS = [
@@ -397,7 +397,7 @@ const WORLDS = [
   { name: 'Summit Storm', blurb: 'Three Slipkins and every trick at once.', need: 150, col: '#e07b22' },
   { name: 'Windy Pass', blurb: 'Ice arrows turn a Slipkin the way they point.', need: 180, col: '#3f9d4a' },
   { name: 'Portal Peaks', blurb: 'Glide into one portal, pop out of its twin.', need: 210, col: '#7b4fe0' },
-  { name: 'Crackle Lake', blurb: 'Cracked ice holds once, then breaks into a hole.', need: 240, col: '#2f8fa6' },
+  { name: 'Crystal Lake', blurb: 'Cracked ice holds once, then breaks into a hole.', need: 240, col: '#2f8fa6' },
   { name: 'Gatehouse', blurb: 'Stand on a button to open the gates.', need: 270, col: '#b5782f' },
   { name: 'Ice Quarry', blurb: 'Bump ice blocks along, or sink them to fill a hole.', need: 300, col: '#557d9c' },
   { name: 'Frost Crown', blurb: 'Every new trick together. The final climb.', need: 330, col: '#cf3c55' }
@@ -485,6 +485,11 @@ const NATIVE = (() => { try { const n = window.SlipkinsNative; return n && typeo
 if (NATIVE) document.documentElement.classList.add('native');
 // the app shows its own banner over the strip only when it has an ad manager (NATIVE.banner); otherwise the demo ads stay
 if (NATIVE && NATIVE.banner) document.documentElement.classList.add('nativeads');
+// Store build (v3.16): the Play release app answers storeBuild() with true. It has no demo shop, no demo ads
+// and no demo tools. Ads come back by themselves once the app has a real ad manager (NATIVE.showAd).
+const STORE = (() => { try { return !!(NATIVE && typeof NATIVE.storeBuild === 'function' && NATIVE.storeBuild()); } catch (e) { return false; } })();
+const ADS = !STORE || !!(NATIVE && NATIVE.showAd);
+if (STORE) { document.documentElement.classList.add('store'); for (let i = HATS.length - 1; i >= 0; i--) if (HATS[i].iap) HATS.splice(i, 1); }
 function track(name, p) { if (!NATIVE) return; try { NATIVE.logEvent(name, JSON.stringify(p || {})); } catch (e) {} }
 const lvP = (L, i) => L.daily ? { level_id: 'daily_' + L.day, daily: 1 } : { level_id: L.id, world: L.w + 1, level: i - W0[L.w] + 1, hard: L.hard ? 1 : 0 };
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 36) || 'none';
@@ -600,7 +605,7 @@ const unlocked = i => { const L = LEVELS[i]; return worldOpen(L.w) && (i === W0[
 const firstOpen = () => { for (let i = 0; i < LEVELS.length; i++) if (unlocked(i) && starsOf(i) == null) return i; return -1; };
 const hatOwned = id => !id || HATS.some(h => h.id === id && (h.need != null ? total() >= h.need : save.hats.includes(id)));
 const trailOwned = id => !id || save.trails.includes(id);
-const noAds = () => !!save.iap.noads;
+const noAds = () => !ADS || !!save.iap.noads;
 const cur = () => save.cur || (/Kolkata|Calcutta/.test((Intl.DateTimeFormat().resolvedOptions().timeZone || '')) ? 'INR' : 'USD');
 const price = p => cur() === 'INR' ? '₹' + p.inr : '$' + p.usd.toFixed(2);
 
@@ -740,7 +745,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-shop
 function paintDots() {
   rollDay();
   $('#navDailyDot').hidden = !(loginReady() || questsReady() || !glideDone());
-  $('#navShopDot').hidden = !(save.day.rvc < ECON.rvCoinsCap && !save.iap.starter && solvedCount() >= 6 && !save.offerSeen);
+  $('#navShopDot').hidden = STORE || !(save.day.rvc < ECON.rvCoinsCap && !save.iap.starter && solvedCount() >= 6 && !save.offerSeen);
 }
 
 /* ---------- screens ---------- */
@@ -916,10 +921,10 @@ function giftPanel() {
   if (!loginReady()) return;
   const li = loginIndex(), v = ECON.login[li];
   softPanel(`<div class="gpop">${GIFT}</div><h2>Free daily coins</h2><p class="gamt">${camt(v, '+')}${li === 6 ? ` and ${BULB} 2 hints` : ''}</p>
-    <div class="trow"><button class="pill gold" id="gTake">Take ${camt(v, '+')}</button><button class="pill ad" id="gDouble">${ADI} Double to ${camt(v * 2, '+')}</button></div>
-    <p class="note" style="text-align:center">Doubling plays a short demo ad.</p>`);
+    <div class="trow"><button class="pill gold" id="gTake">Take ${camt(v, '+')}</button>${ADS ? `<button class="pill ad" id="gDouble">${ADI} Double to ${camt(v * 2, '+')}</button>` : ''}</div>
+    ${ADS && !STORE ? '<p class="note" style="text-align:center">Doubling plays a short demo ad.</p>' : ''}`);
   $('#gTake').addEventListener('click', () => { closePanel(); claimGift(1); });
-  $('#gDouble').addEventListener('click', () => { closePanel(); showAd('rv', 'Double your daily gift', ok => { if (ok) claimGift(2); }); });
+  const gd = $('#gDouble'); if (gd) gd.addEventListener('click', () => { closePanel(); showAd('rv', 'Double your daily gift', ok => { if (ok) claimGift(2); }); });
 }
 function claimGift(mult) {
   if (!loginReady()) return;
@@ -990,6 +995,7 @@ const dailyLevel = () => genDaily(today());
 
 /* ---------- shop ---------- */
 function buildShop() {
+  if (STORE) return buildStoreShop();
   const c = cur(), st = save.st;
   const starter = IAP.find(p => p.id === 'starter'), noads = IAP.find(p => p.id === 'noads');
   const packs = IAP.filter(p => p.id[0] === 'c').map((p, k) => `<div class="pack">${p.ribbon ? `<span class="ribbon">${p.ribbon}</span>` : ''}<div class="stack">${Array(k + 1).fill(0).map((_, j) => `<span style="margin-left:${j ? -12 : 0}px;transform:translateY(${-j * 3}px)">${COIN.replace('class="coin"', 'class="coin" style="width:34px;height:34px"')}</span>`).join('')}</div><div class="amt">${fmt(p.coins)}</div><button class="pill dark sm" data-buy="${p.id}">${price(p)}</button></div>`).join('');
@@ -1037,7 +1043,22 @@ function noCoins(n) {
   softPanel(`<h2>Not enough coins</h2><p>You need ${fmt(n - save.coins)} more coins. Clear levels, open daily gifts and quests, or grab some in the shop.</p><div class="trow"><button class="pill" id="ncShop">Go to shop</button><button class="pill alt" data-close>OK</button></div>`);
   $('#ncShop').addEventListener('click', () => { closePanel(); G = null; show('shop'); });
 }
+// Play release shop: coin hint packs, and free coins only when a real ad manager is there.
+function buildStoreShop() {
+  const rvLeft = ECON.rvCoinsCap - save.day.rvc;
+  $('#shopBody').innerHTML = `
+    ${ADS ? `<div class="card"><div class="row"><span style="width:40px;height:40px;display:grid;place-items:center">${COIN.replace('class="coin"', 'class="coin" style="width:36px;height:36px"')}</span><div class="grow"><b>Free coins</b><span>Watch a short ad for ${ECON.rvCoins} coins. ${rvLeft} of ${ECON.rvCoinsCap} left today.</span></div><button class="pill ad sm" id="rvCoins" ${rvLeft > 0 ? '' : 'disabled'}>${ADI} Watch</button></div></div>` : ''}
+    <div class="sec">Hints<span>You have ${save.hints}</span></div>
+    <div class="card"><div class="row"><span style="color:#ff9d1c">${BULB.replace('class="i"', 'class="i" style="width:36px;height:36px"')}</span><div class="grow"><b>3 hints</b><span>Each hint shows the best next swipe.</span></div><button class="pill gold sm" id="buyH3">${camt(150)}</button></div></div>
+    <p class="note">Hats and trails are in the Closet. Coins come from clearing levels, new stars, quests and the daily gift.</p>`;
+  const rc = $('#rvCoins'); if (rc) rc.addEventListener('click', () => {
+    if (save.day.rvc >= ECON.rvCoinsCap) return;
+    showAd('rv', `${ECON.rvCoins} free coins`, ok => { if (!ok) return; save.day.rvc++; persist(); addCoins(ECON.rvCoins, 'ad_free_coins'); toast(`${camt(ECON.rvCoins, '+')} free coins`); if (screen === 'shop') buildShop(); });
+  });
+  $('#buyH3').addEventListener('click', () => { if (!spend(150, 'hint_pack')) return noCoins(150); save.hints += 3; persist(); SFX.dye(); paintCoins(); toast(`${BULB} +3 hints`); buildShop(); });
+}
 function mockBuy(id) {
+  if (STORE) return;
   const p = IAP.find(x => x.id === id); if (!p || (p.once && save.iap[p.id])) return;
   track('purchase_attempt', { item: p.id, price_inr: p.inr, demo: 1 });
   const gets = [p.coins ? `${COIN}<span>${fmt(p.coins)} coins</span>` : '', p.hints ? `${BULB} ${p.hints} hints` : '', p.hat ? 'Aviator cap hat' : '', p.noads ? 'No banner or between-level ads' : ''].filter(Boolean).map(s => `<div style="display:flex;align-items:center;gap:6px">${s}</div>`).join('');
@@ -1056,7 +1077,7 @@ function mockBuy(id) {
   });
 }
 function maybeOffer() {
-  if (save.offerSeen || save.iap.starter || solvedCount() < 6 || !$('#ov').hidden) return;
+  if (STORE || save.offerSeen || save.iap.starter || solvedCount() < 6 || !$('#ov').hidden) return;
   const p = IAP.find(x => x.id === 'starter');
   setTimeout(() => {
     if (screen !== 'map' || !$('#ov').hidden || save.offerSeen) return;
@@ -1129,6 +1150,7 @@ function paintTrails(root) { root.querySelectorAll('canvas[data-trail]').forEach
 /* ---------- mock ads ---------- */
 let adBusy = false;
 function showAd(kind, label, done) {
+  if (!ADS) { done && done(kind !== 'rv'); return; }
   if (adBusy) return; adBusy = true;
   if (NATIVE && NATIVE.showAd) return nativeAd(kind, label, done);
   const rv = kind === 'rv', len = rv ? 5 : 4, closeAt = rv ? 0 : 3;
@@ -1405,7 +1427,7 @@ function askHint() {
     setTip('No Slipkin can reach home from here. Undo first, then ask again.', 'warn'); $('#undo').classList.add('pulse'); return;
   }
   if (save.hints > 0) { save.hints--; return giveHint(h); }
-  const can = save.coins >= ECON.hint, rvOk = save.day.rvh < ECON.rvHintCap;
+  const can = save.coins >= ECON.hint, rvOk = ADS && save.day.rvh < ECON.rvHintCap;
   softPanel(`<div style="color:#ff9d1c">${BULB.replace('class="i"', 'class="i" style="width:52px;height:52px"')}</div><h2>Need a hint?</h2><p>A hint shows the best next swipe from where you are now.</p>
     <div class="trow">${rvOk ? `<button class="pill ad" id="hAd">${ADI} Watch an ad <small>free</small></button>` : ''}<button class="pill gold" id="hCoin" ${can ? '' : 'disabled'}>Use ${camt(ECON.hint)}</button><button class="pill alt" id="hShop">Get more hints</button><button class="pill alt" data-close>Keep trying</button></div>
     ${rvOk ? `<p class="pnote">${ECON.rvHintCap - save.day.rvh} free hint ads left today.</p>` : ''}`);
@@ -1508,7 +1530,7 @@ function showWin() {
     ${unl}${note}
     ${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}<div class="tot"><span class="camt">${COIN}<span id="oCoins">0</span></span><span style="font-size:14px;color:var(--ink2);font-family:Nunito">${L.daily ? 'streak ' + save.glide.streak : 'coins earned'}</span></div>${runPips(wi.run)}</div>` : ''}
     ${!L.daily && !les ? winBars(before, after) : ''}
-    <div class="trow stick">${coins >= 10 && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+    <div class="trow stick">${ADS && coins >= 10 && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
   $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.35 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
   const g0 = G; let shown = 0;
@@ -2265,7 +2287,7 @@ function drawScene(t) {
 }
 $('#tVer').textContent = VERSION;
 
-window.slipkins = { fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, adDone, notifyResult, showAd, home: () => { closePanel(); G = null; show("title"); } };
+window.slipkins = { store: STORE, ads: ADS, fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, adDone, notifyResult, showAd, home: () => { closePanel(); G = null; show("title"); } };
 /* ---------- boot ---------- */
 function boot(d) {
   if (d && d.save && d.save.v === 2) { save = loadSave(d.save); persist(); paintSnd(); }

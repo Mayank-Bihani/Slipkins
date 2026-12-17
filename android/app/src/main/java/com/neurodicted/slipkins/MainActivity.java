@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         // The emulator check starts the app with ci=true: keep its test runs out of the real Firebase numbers.
-        if (getIntent() != null && getIntent().getBooleanExtra("ci", false)) {
+        if (BuildConfig.DEBUG && getIntent() != null && getIntent().getBooleanExtra("ci", false)) {
             FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(false);
             FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(false);
             Log.d(Events.TAG, "ci run: Firebase collection off, events still logged here");
@@ -204,6 +204,12 @@ public class MainActivity extends Activity {
             Log.w("SlipkinsPage", "page error: " + message);
             if (++jsErrors > 20) return;
             try { FirebaseCrashlytics.getInstance().recordException(new PageError(message, stack)); } catch (Exception e) { /* never let a report break the game */ }
+        }
+
+        /** True in the Play release build: the game then hides its demo shop, demo ads and demo tools (v3.16). */
+        @JavascriptInterface
+        public boolean storeBuild() {
+            return !BuildConfig.DEBUG;
         }
 
         /** Debug builds only: post the reminder now, for testing. */

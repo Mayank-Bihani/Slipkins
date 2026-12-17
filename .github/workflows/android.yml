@@ -36,6 +36,11 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
+      # Checks the Play release variant still builds. Unsigned here: the signed bundle comes from release.yml.
+      - name: Build release bundle (unsigned check)
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk slipkins-debug.apk
 
