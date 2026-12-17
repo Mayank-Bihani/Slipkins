@@ -30,14 +30,20 @@ async function devtools() {
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0; const pend = {};
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } };
-  const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  // every DevTools call gets a time limit, so a stalled page fails the check instead of hanging the job
+  const send = (method, params = {}, ms = 30000) => new Promise((r, j) => { const i = ++id; const to = setTimeout(() => { delete pend[i]; j(new Error('DevTools gave no answer in ' + ms / 1000 + 's to ' + method + ' ' + String(params.expression || '').slice(0, 60))); }, ms); pend[i] = m => { clearTimeout(to); r(m); }; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async x => { const m = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (m.result.exceptionDetails) throw new Error(x + ': ' + JSON.stringify(m.result.exceptionDetails)); return m.result.result.value; };
   return { ws, ev, send };
+}
+// The WebView's DevTools socket sometimes accepts a connection but never answers; reconnect until a simple call works.
+async function devtoolsReady() {
+  for (let k = 1; k <= 4; k++) { const c = await devtools(); try { await c.send('Runtime.evaluate', { expression: '1', returnByValue: true }, 10000); return c; } catch (e) { say('DevTools not answering, reconnecting (' + k + ')'); try { c.ws.close(); } catch (_) {} await sleep(3000); } }
+  throw new Error('DevTools never answered');
 }
 async function launch() {
   adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity');
   await sleep(6000);
-  return devtools();
+  return devtoolsReady();
 }
 
 // How moves animate in this WebView: frames per second, how many frames a slide lasts, the reduced-motion setting and any drawing error.
