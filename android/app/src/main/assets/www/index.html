@@ -252,7 +252,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 .panel .trow{margin-top:14px;flex-direction:column;align-items:stretch;gap:10px}
 .panel .trow.stick{position:sticky;bottom:-20px;z-index:3;margin:12px -20px -20px;padding:12px 16px 16px;background:var(--card);border-radius:0 0 28px 28px;flex-direction:row;flex-wrap:nowrap;gap:10px;box-shadow:0 -12px 14px -12px rgba(0,20,40,.35)}
 .panel .trow.stick .phomeb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.panel .trow.stick .pill{flex:1.5 1 0;min-width:0;padding:0 10px;font-size:17px;line-height:1.1;white-space:nowrap;overflow:hidden}.panel .trow.stick .pill.alt{flex:1 1 0;font-size:15px}
+.panel .trow.stick .pill{flex:1 1 0;min-width:0;padding:0 10px;font-size:17px;line-height:1.1;white-space:nowrap;overflow:hidden}.panel .trow.stick .pill.alt{flex:0 0 auto;font-size:15px;padding:0 12px}
 .panel .trow.stick .pill.phomeb{flex:none;width:50px;min-width:50px;padding:0}
 .panel .trow.stick{flex-wrap:wrap}.panel .trow.stick .pill.ad.wad{flex:1 0 100%;min-height:46px;white-space:nowrap;font-size:17px;padding:0 14px}
 .panel .pnote{font-size:13px;color:var(--ink2);margin:10px 0 0}
@@ -1500,14 +1500,19 @@ function runPips(run) {
 }
 const HOMEB = '<button class="phome" id="oHome" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>';
 const HOMEF = '<button class="pill alt phomeb" id="oHome" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>';
-// Keep each pinned bottom button on one line: shrink its text a little on narrow phones, and use the short label if it still does not fit.
+// Keep each pinned bottom button on one line. The main button gets first claim on the room:
+// shorten the side button first (Try for 3 stars -> Retry), then shrink text a little, and only then use the main button's short label.
 function fitPills(root) {
-  (root || $('#panel')).querySelectorAll('.trow.stick .pill:not(.phomeb)').forEach(b => {
-    b.style.fontSize = ''; if (b.dataset.long) b.textContent = b.dataset.long;
-    let fs = parseFloat(getComputedStyle(b).fontSize) || 17;
-    while (b.scrollWidth > b.clientWidth + 1 && fs > 13) { fs -= .5; b.style.fontSize = fs + 'px'; }
-    if (b.scrollWidth > b.clientWidth + 1 && b.dataset.short) { b.dataset.long = b.textContent; b.textContent = b.dataset.short; b.style.fontSize = ''; }
-  });
+  root = root || $('#panel'); const row = root.matches && root.matches('.trow.stick') ? root : root.querySelector('.trow.stick'); if (!row) return;
+  const pills = [...row.querySelectorAll('.pill:not(.phomeb)')], alts = pills.filter(b => b.classList.contains('alt')), mains = pills.filter(b => !b.classList.contains('alt') && !b.classList.contains('wad'));
+  const over = b => b.scrollWidth > b.clientWidth + 1;
+  const shrink = b => { let fs = parseFloat(getComputedStyle(b).fontSize) || 17; while (over(b) && fs > 13) { fs -= .5; b.style.fontSize = fs + 'px'; } };
+  const short = b => { if (b.dataset.short && !b.dataset.long) { b.dataset.long = b.textContent; b.textContent = b.dataset.short; b.style.fontSize = ''; } };
+  pills.forEach(b => { b.style.fontSize = ''; if (b.dataset.long) { b.textContent = b.dataset.long; delete b.dataset.long; } });
+  if (mains.some(over)) alts.forEach(short);
+  pills.forEach(shrink);
+  mains.forEach(b => { if (over(b)) { short(b); shrink(b); } });
+  alts.forEach(b => { if (over(b)) { short(b); shrink(b); } });
 }
 function wireHome() { const b = $('#oHome'); if (b) b.addEventListener('click', () => { SFX.tap(); closePanel(); breakRun(); G = null; show('title'); }); }
 function showWin() {

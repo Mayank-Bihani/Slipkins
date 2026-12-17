@@ -156,13 +156,13 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
   // v3.13: "On to <world>" on the world cleared screen stays on one line for every world name, on small phones too
   for (const [wd, ht] of [[360, 640], [375, 560], [320, 568]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: wd, height: ht, deviceScaleFactor: 3, mobile: true }); await sleep(500);
-    const res = JSON.parse(await ev(`(() => { const out = []; const nb = document.querySelector('#panel .trow.stick .pill:not(.phomeb):not(.alt):not(.wad)'), again = document.getElementById('oAgain'); if (!nb) return '[["no main button"]]'; const keep = nb.textContent, keepS = nb.dataset.short;
+    const res = JSON.parse(await ev(`(() => { const out = []; const nb = document.querySelector('#panel .trow.stick .pill:not(.phomeb):not(.alt):not(.wad)'), again = document.getElementById('oAgain'); if (!nb) return '[["no main button"]]'; const keep = nb.textContent, keepS = nb.dataset.short, keepA = again.textContent, keepAS = again.dataset.short; again.textContent = 'Try for 3 stars'; again.dataset.short = 'Retry'; delete again.dataset.long;
       const names = ${JSON.stringify(['Thin Ice', 'Berry Hollow', 'Glacier Gorge', 'Aurora Fields', 'Summit Storm', 'Windy Pass', 'Portal Peaks', 'Crackle Lake', 'Gatehouse', 'Ice Quarry', 'Frost Crown'])};
       const one = b => { const r = b.getBoundingClientRect(); return r.height < 62 && b.scrollWidth <= b.clientWidth + 1 && r.right <= innerWidth; };
-      for (const n of names) { nb.textContent = 'On to ' + n; nb.dataset.short = 'Next world'; delete nb.dataset.long; window.slipkins.fitPills(); out.push([n, nb.textContent, nb.style.fontSize || '17px', one(nb), one(again), again.textContent]); }
-      nb.textContent = keep; if (keepS) nb.dataset.short = keepS; else delete nb.dataset.short; delete nb.dataset.long; window.slipkins.fitPills(); return JSON.stringify(out); })()`));
+      for (const n of names) { nb.textContent = 'On to ' + n; nb.dataset.short = 'Next world'; delete nb.dataset.long; window.slipkins.fitPills(); out.push([n, nb.textContent, nb.style.fontSize || '17px', one(nb), one(again), again.textContent + ' ' + (again.style.fontSize || '15px')]); }
+      again.textContent = keepA; again.dataset.short = keepAS; delete again.dataset.long; nb.textContent = keep; if (keepS) nb.dataset.short = keepS; else delete nb.dataset.short; delete nb.dataset.long; window.slipkins.fitPills(); return JSON.stringify(out); })()`));
     const bad = res.filter(r => !r[3] || !r[4]);
-    say(`world buttons at ${wd}x${ht}: ` + res.map(r => r[1] + ' ' + r[2]).join(', ') + ' | ' + res[0][5]);
+    say(`world buttons at ${wd}x${ht}: ` + res.map(r => r[1] + ' ' + r[2] + ' / ' + r[5]).join(', '));
     ok(!bad.length, `"On to" each world stays on one line at ${wd}x${ht}` + (bad.length ? ': ' + JSON.stringify(bad) : ''));
     say(`world names shown in full at ${wd}x${ht}: ${res.filter(r => r[1] !== 'Next world').length} of 11`);
   }
