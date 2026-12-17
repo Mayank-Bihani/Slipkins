@@ -98,6 +98,16 @@ const swipeUp = () => { const [w, h] = adb('shell', 'wm', 'size').match(/(\d+)x(
     await sleep(400);
     ok(await ev(nextOnScreen) === 'ok', `Next level button is on screen at ${wd}x${ht} with a very tall win screen: ` + await ev(nextOnScreen));
     ok(await ev("(() => { const n = document.querySelector('#panel .unl.xtra .wnum').getBoundingClientRect(); return Math.abs(n.width - n.height) < 2; })()"), `world badge stays round at ${wd}x${ht}`);
+    if (ht === 560) { // a real finger swipe up on the win screen scrolls it (v3.11: the game used to block this during a level)
+      const r = JSON.parse(await ev("(() => { const p = document.getElementById('panel'); p.scrollTop = 0; const b = p.getBoundingClientRect(); return JSON.stringify({ x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height * 0.6), room: p.scrollHeight - p.clientHeight }); })()"));
+      const tp = y => [{ x: r.x, y }];
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(r.y) });
+      for (let k = 1; k <= 8; k++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(r.y - k * 22) }); await sleep(16); }
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700);
+      const top = await ev("document.getElementById('panel').scrollTop");
+      say(`win screen scroll: room ${r.room}px, scrolled ${top}px`);
+      ok(r.room <= 0 || top > 0, `the win screen scrolls with a finger swipe at ${wd}x${ht} (scrolled ${top}px of ${r.room}px)`);
+    }
     const pic = await send('Page.captureScreenshot', { format: 'png' });
     if (pic.result && pic.result.data) fs.writeFileSync(`${OUT}/4b-win-${wd}x${ht}.png`, Buffer.from(pic.result.data, 'base64'));
   }
