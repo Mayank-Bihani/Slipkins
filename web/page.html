@@ -820,7 +820,8 @@ $('#tDaily').addEventListener('click', () => { audio(); SFX.tap(); show('daily')
 $('#tShop').addEventListener('click', () => { audio(); SFX.tap(); show('shop'); });
 $('#tCloset').addEventListener('click', () => { audio(); SFX.tap(); show('closet'); });
 $('#gBack').addEventListener('click', () => { SFX.tap(); leaveGame(); });
-function leaveGame() { const d = G && G.L.daily; G = null; show(d ? 'daily' : 'map'); }
+function quitEv() { if (G && !G.done) track('level_quit', Object.assign(lvP(G.L, G.i), { moves: G.moves, seconds: Math.round((now() - G.t0) / 1000), stuck: G.an.dist[key(G.cr)] == null ? 1 : 0 })); }
+function leaveGame() { quitEv(); const d = G && G.L.daily; G = null; show(d ? 'daily' : 'map'); }
 // Back: closes a panel, leaves a level, or returns from any tab to the home page. Used by Escape,
 // the browser or phone back button, and window.slipkins.back() for the Android app wrapper.
 function goBack() {
@@ -1331,7 +1332,7 @@ function buzz(p) { if (save.vib === false) return; try { navigator.vibrate && na
 function ring(gx, gy, col, big) { parts.push({ x: cxp(gx), y: cyp(gy), vx: 0, vy: 0, life: 0, max: big ? 700 : 520, r: geo.cs * .3, r2: geo.cs * (big ? .95 : .7), col, type: 'ring', g: 0 }); }
 SFX.coin = () => { tone(1318.5, .07, 'triangle', .09); tone(1975.5, .16, 'triangle', .1, null, .06); };
 function drawHand(t) { // lessons: a finger shows the next swipe whenever the player pauses
-  if (!G || !G.lesson || G.anim || G.done || G.failed || G.hint || !$('#ov').hidden) return;
+  if (!G || !(G.lesson || G.guide) || G.auto || G.anim || G.done || G.failed || G.hint || !$('#ov').hidden) return;
   const idle = t - G.idle; if (idle < 650) return;
   const h = bestHint(); if (!h) return;
   const d = DIRS[h.d], s = geo.cs, c = cx;
@@ -1342,6 +1343,14 @@ function drawHand(t) { // lessons: a finger shows the next swipe whenever the pl
   const x0 = cxp(o[0]) + s * .18, y0 = cyp(o[1]) + s * .28, x = x0 + d[0] * len * u, y = y0 + d[1] * len * u;
   const a = e < .1 ? e / .1 : e > .82 ? Math.max(0, (1 - e) / .18) : 1;
   c.save(); c.globalAlpha = a * .9; c.lineCap = 'round';
+  // dotted path to where this Slipkin will stop, with a ring on that cell
+  const pth = h.r.paths[k0];
+  if (pth && pth.length > 1) {
+    const ex = cxp(pth[pth.length - 1][0]), ey = cyp(pth[pth.length - 1][1]);
+    c.save(); c.globalAlpha = a * .8; c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(2, s * .06); c.setLineDash([s * .08, s * .14]);
+    c.beginPath(); c.moveTo(cxp(o[0]), cyp(o[1])); pth.forEach(p => c.lineTo(cxp(p[0]), cyp(p[1]))); c.stroke();
+    c.setLineDash([s * .1, s * .08]); c.beginPath(); c.arc(ex, ey, s * .42, 0, 7); c.stroke(); c.restore();
+  }
   // the swipe streak behind the finger
   if (u > 0) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = s * .16; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke(); }
   // a press ring when the finger touches down
@@ -1398,7 +1407,8 @@ function startL(L, i) {
     look: L.cr.map(() => [0, 1]), squash: L.cr.map(() => null), happy: L.cr.map(() => 0), hop: L.cr.map(() => 0),
     blink: L.cr.map(() => now() + 1200 + Math.random() * 3000), fallA: null, demo: !!L.demo, t0: now(),
     hint: null, usedUndo: false, usedHint: false, struggle: G && G.L === L ? G.struggle : 0,
-    lesson: !L.daily && i >= 0 && i < LESSONS && save.stars[L.id] == null, idle: now()
+    lesson: !L.daily && i >= 0 && i < LESSONS && save.stars[L.id] == null, idle: now(),
+    guide: !L.daily && i === GUIDE_LV && save.stars[L.id] == null, stuckN: G && G.L === L ? G.stuckN || 0 : 0, spot: null, auto: false
   };
   if (G.lesson) G.demo = false; // the hand pointer takes over
   parts = []; tparts = []; shake = 0; demoT = now();
@@ -1413,6 +1423,7 @@ function startL(L, i) {
   markHappy(true);
   track('level_start', Object.assign(lvP(L, i), { lesson: G.lesson ? 1 : 0, retry: G.struggle || 0 }));
   if (G.lesson && i === 0 && !G.struggle) track('tutorial_begin', {});
+  introFor(L, i);
 }
 function setTip(txt, cls) { const t = $('#tip'); t.innerHTML = txt; t.className = cls || ''; }
 function updateHud() {
@@ -1433,7 +1444,8 @@ function updateHud() {
   $('#undo').classList.remove('pulse');
   const fin = G.moves + dn, s = starsFor(G.L, fin);
   const left = G.L.par - G.moves;
-  m.innerHTML = `<span class="ms">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span><b>${s === 3 ? '3 stars possible' : s + (s > 1 ? ' stars' : ' star') + ' at best'}</b><span>${s === 3 ? (left > 0 ? left + ' to par' : 'at par') : 'par ' + G.L.par}</span>`;
+  const kin = G.cr.filter(o => o[2] <= 2), home = kin.filter(o => '123'.indexOf(G.g[o[1]][o[0]]) === o[2]).length;
+  m.innerHTML = `<span class="ms">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span><b>${s === 3 ? '3 stars possible' : s + (s > 1 ? ' stars' : ' star') + ' at best'}</b><span>${kin.length > 1 ? home + ' of ' + kin.length + ' home · ' : ''}${s === 3 ? (left > 0 ? left + ' to par' : 'at par') : 'par ' + G.L.par}</span>`;
 }
 function markHappy(silent) {
   G.cr.forEach((o, k) => {
@@ -1444,8 +1456,9 @@ function markHappy(silent) {
   });
 }
 
-function move(d) {
+function move(d, byAuto) {
   if (!G || G.done || G.failed || screen !== 'game' || !$('#ov').hidden || !$('#ad').hidden) return;
+  if (G.auto && !byAuto) return;
   if (G.anim) { G.queue = d; return; }
   const r = slide(G.g, G.cr, d);
   if (!r.moved) { // nudge feedback
@@ -1478,8 +1491,10 @@ function finishMove() {
   }
   G.idle = now();
   markHappy(false);
+  if (G.auto) { if (won(G.g, G.cr)) autoDone(); else { updateHud(); setTimeout(autoStep, 650); } return; }
   if (won(G.g, G.cr)) { winLevel(); return; }
   updateHud();
+  afterMove();
   if (G.queue) { const q = G.queue; G.queue = null; move(q); }
 }
 
@@ -1534,21 +1549,22 @@ function winLevel() {
 }
 
 function undo() {
-  if (!G || !G.hist.length || G.done) return;
+  if (!G || !G.hist.length || G.done || G.auto) return;
   if (G.anim) { G.anim = null; G.queue = null; }
+  track('undo_used', Object.assign(lvP(G.L, G.i), { moves: G.moves }));
   G.cr = G.hist.pop(); G.moves = Math.max(0, G.moves - 1); G.failed = false; G.fallA = null; G.usedUndo = true;
   G.hint = null; setTip('');
   closePanel(); SFX.undo(); markHappy(true); updateHud();
 }
 function breakRun() { if (G && !G.done && !G.L.daily && save.run) { save.run = 0; persist(); } }
-function restart() { if (!G) return; breakRun(); G.struggle++; SFX.undo(); G.i >= 0 ? startLevel(G.i) : startDaily(); }
+function restart() { if (!G) return; track('level_restart', Object.assign(lvP(G.L, G.i), { moves: G.moves, stuck: G.an.dist[key(G.cr)] == null ? 1 : 0 })); breakRun(); G.struggle++; SFX.undo(); G.i >= 0 ? startLevel(G.i) : startDaily(); }
 $('#undo').addEventListener('click', undo);
 $('#reset').addEventListener('click', restart);
 
 /* ---------- hints ---------- */
 $('#hintB').addEventListener('click', () => { audio(); SFX.tap(); askHint(); });
 function askHint() {
-  if (!G || G.done || G.anim || !$('#ov').hidden) return;
+  if (!G || G.done || G.anim || G.auto || !$('#ov').hidden) return;
   if (G.failed) return undo();
   if (G.hint) return;
   const h = bestHint();
@@ -1591,13 +1607,13 @@ $('#gMenu').addEventListener('click', () => {
   $('#mHow').addEventListener('click', () => softPanel(`<h2>How to play</h2><div class="earn" style="font-size:14.5px;line-height:1.4">
     <div>Swipe to slide every Slipkin at once. Each glides until a rock, the edge, a friend or a snowdrift stops it.</div>
     <div>Land each one on the nest of its colour. Holes mean a splash, berries change colour.</div>
-    <div>The star meter shows the best result still possible. Match par for 3 stars.</div></div><div class="trow"><button class="pill" data-close>Got it</button></div>`));
+    <div>The star meter shows the best result still possible. Match par for 3 stars.</div>${piecesOn(G.L, G.i).filter(p => p.k !== 'start' && p.k !== 'hard').map(p => `<div><b>${p.name}:</b> ${p.line}</div>`).join('')}</div><div class="trow"><button class="pill" data-close>Got it</button></div>`));
   const sk = $('#mSkip'); if (sk) sk.addEventListener('click', () => {
     if (save.coins < ECON.skip) { closePanel(); return noCoins(ECON.skip); }
     spend(ECON.skip, 'skip_level'); save.run = 0; save.skipped[G.L.id] = true; save.st.skips++; persist(); closePanel(); toast('Level skipped'); startLevel(G.i + 1);
   });
   $('#mMap').addEventListener('click', () => { closePanel(); if (G && G.moves) breakRun(); leaveGame(); });
-  $('#mHome').addEventListener('click', () => { closePanel(); if (G && G.moves) breakRun(); G = null; show('title'); });
+  $('#mHome').addEventListener('click', () => { closePanel(); if (G && G.moves) breakRun(); quitEv(); G = null; show('title'); });
   const mp = $('#mPriv'); if (mp) mp.addEventListener('click', () => { closePanel(); try { NATIVE.showPrivacyOptions(); } catch (e) {} });
 });
 function nextGoal(n) {
@@ -1637,7 +1653,7 @@ function fitPills(root) {
   mains.forEach(b => { if (over(b)) { short(b); shrink(b); } });
   alts.forEach(b => { if (over(b)) { short(b); shrink(b); } });
 }
-function wireHome() { const b = $('#oHome'); if (b) b.addEventListener('click', () => { SFX.tap(); closePanel(); breakRun(); G = null; show('title'); }); }
+function wireHome() { const b = $('#oHome'); if (b) b.addEventListener('click', () => { SFX.tap(); closePanel(); breakRun(); quitEv(); G = null; show('title'); }); }
 function showWin() {
   const wi = G.win, { st, before, after, lines, coins } = wi, L = G.L;
   const ni = G.i + 1, last = L.daily || ni >= LEVELS.length, endW = !last && LEVELS[ni].w !== L.w;
@@ -1686,10 +1702,120 @@ function showFail() {
   track('level_fail', Object.assign(lvP(G.L, G.i), { reason: 'splash', moves: G.moves }));
   const who = G.fallA.ks.length;
   hardPanel(`${HOMEB}<h2>Splash!</h2><p>${who > 1 ? 'Two Slipkins' : 'A Slipkin'} slid into the water. Undo to take that move back.</p>
-    <div class="trow"><button class="pill" id="oUndo">Undo move</button><button class="pill alt" id="oHint">${BULB} Undo and get a hint</button><button class="pill alt" id="oRe">Restart level</button></div>`);
+    <div class="trow"><button class="pill" id="oUndo">Undo move</button><button class="pill alt" id="oHint">${BULB} Undo and get a hint</button>${watchOk() ? '<button class="pill alt" id="oWatch">Watch the solution <small>free</small></button>' : ''}<button class="pill alt" id="oRe">Restart level</button></div>`);
   $('#oUndo').addEventListener('click', undo); $('#oRe').addEventListener('click', restart); wireHome();
+  const ow = $('#oWatch'); if (ow) ow.addEventListener('click', watchSolution);
   $('#oHint').addEventListener('click', () => { undo(); askHint(); });
   setTimeout(() => $('#oUndo').focus({ preventScroll: true }), 50);
+}
+
+/* ---------- v3.18: clearer play for new players (pop-ups for new pieces, out of moves, watch the solution) ---------- */
+const GUIDE_LV = 5; // level 6, the first with two Slipkins, gets the lesson hand the first time
+const kinsOf = L => L.cr.filter(o => o[2] <= 2);
+const tilesOf = (L, chars) => { const out = []; L.g.forEach((r, y) => [...r].forEach((ch, x) => { if (chars.includes(ch)) out.push([x, y]); })); return out; };
+const tileP = (k, name, chars, line) => ({ k, name, line, has: L => tilesOf(L, chars).length > 0, spot: L => tilesOf(L, chars) });
+const PIECES = [ // the first time each one shows up, a pop-up says what it is and rings it on the board
+  { k: 'start', name: 'Get them home', line: 'Swipe to slide your Slipkin. It glides until something stops it. Land it on its nest.', has: (L, i) => i === 0, spot: L => tilesOf(L, '123') },
+  tileP('rock', 'Rocks', '#', 'Rocks stop a glide. Slide into one to stop right in front of it.'),
+  { k: 'two', name: 'Two Slipkins', line: 'Every swipe moves both Slipkins at once, and one can stop the other.', has: L => kinsOf(L).length >= 2, spot: kinsOf },
+  { k: 'colours', name: 'Colours', line: 'Each Slipkin goes home to the nest of its own colour.', has: L => new Set(kinsOf(L).map(o => o[2])).size >= 2, spot: L => tilesOf(L, '123') },
+  tileP('hole', 'Holes', 'o', 'Holes are a cold splash. A Slipkin that slides over one falls in. Undo brings it back.'),
+  tileP('drift', 'Snowdrifts', 'm', 'A snowdrift catches a Slipkin and stops it right on top.'),
+  tileP('berry', 'Berries', 'XYZ', 'Slide over berries to turn a Slipkin that colour. Use them to match a nest.'),
+  { k: 'three', name: 'Three Slipkins', line: 'Three Slipkins now, all moving on every swipe. Work out who stops whom before you swipe.', has: L => kinsOf(L).length >= 3, spot: kinsOf },
+  { k: 'hard', name: 'A hard level', line: 'Take your time. Undo is free, and a hint shows the best next swipe.', has: L => !!L.hard, spot: () => [] },
+  tileP('arrow', 'Ice arrows', '^v<>', 'Arrows turn a Slipkin the way they point, in the middle of a slide.'),
+  tileP('portal', 'Portals', 'p', 'Slide into a portal to pop out of its twin, still sliding. If the twin is taken, the portal is plain ice.'),
+  tileP('crack', 'Cracked ice', 'c', 'Cracked ice holds once. When a Slipkin slides off it, it breaks into a hole.'),
+  tileP('gate', 'Buttons and gates', 'bg', 'A gate stays shut until something stands on its button. Park a Slipkin there, then glide through.'),
+  { k: 'block', name: 'Push blocks', line: 'Bump an ice block to send it sliding while your Slipkin stops. A block that falls in a hole fills it.', has: L => L.cr.some(o => o[2] === 9), spot: L => L.cr.filter(o => o[2] === 9) }
+];
+const PIECE_FIRST = {}; PIECES.forEach(p => { PIECE_FIRST[p.k] = LEVELS.findIndex((L, i) => p.has(L, i)); });
+const piecesOn = (L, i) => PIECES.filter(p => p.has(L, i));
+function introFor(L, i) {
+  // players already past a piece's first level never see its pop-up
+  const fresh = piecesOn(L, i).filter(p => !save.seen['p_' + p.k] && PIECE_FIRST[p.k] >= 0 && !doneLv(PIECE_FIRST[p.k]));
+  if (!fresh.length) return;
+  const g0 = G;
+  const open = () => {
+    if (G !== g0 || screen !== 'game' || G.moves) return;
+    if (!$('#ad').hidden || !$('#ov').hidden || G.anim) return setTimeout(open, 400);
+    fresh.forEach(p => { save.seen['p_' + p.k] = true; track('intro_popup_shown', Object.assign(lvP(L, i), { piece: p.k })); });
+    persist();
+    const cells = []; fresh.forEach(p => p.spot(L).forEach(c => cells.push([c[0], c[1]])));
+    G.spot = { cells, t0: now(), until: now() + 60000 };
+    const t0 = now(), one = fresh.length === 1;
+    hardPanel(`<h2>${one ? fresh[0].name : 'Something new'}</h2>${one ? `<p>${fresh[0].line}</p>` : fresh.map(p => `<div class="unl"><div><b>${p.name}</b><span>${p.line}</span></div></div>`).join('')}
+      <div class="trow"><button class="pill" id="pGot">Got it</button></div>`);
+    $('#pGot').addEventListener('click', () => {
+      SFX.tap(); closePanel();
+      if (G === g0) { G.spot.until = now() + 2400; G.idle = now(); }
+      fresh.forEach(p => track('intro_popup_closed', Object.assign(lvP(L, i), { piece: p.k, seconds: Math.round((now() - t0) / 1000) })));
+    });
+    setTimeout(() => { const b = $('#pGot'); if (b) b.focus({ preventScroll: true }); }, 50);
+  };
+  setTimeout(open, 350);
+}
+function drawSpot(t) { // rings round the new piece while its pop-up is up, and for a moment after
+  const sp = G.spot; if (!sp || t > sp.until || !sp.cells.length) return;
+  const c = cx, s = geo.cs, e = ((t - sp.t0) % 1200) / 1200, a = Math.min(1, (sp.until - t) / 400);
+  c.save(); c.lineWidth = Math.max(2.5, s * .08);
+  sp.cells.forEach(([x, y]) => {
+    c.globalAlpha = a * (1 - e) * .9; c.strokeStyle = '#ff9d1c'; c.beginPath(); c.arc(cxp(x), cyp(y), s * (.4 + e * .25), 0, 7); c.stroke();
+    c.globalAlpha = a * .85; c.strokeStyle = '#ffffff'; c.setLineDash([s * .12, s * .08]); c.beginPath(); c.arc(cxp(x), cyp(y), s * .5, 0, 7); c.stroke(); c.setLineDash([]);
+  });
+  c.restore(); c.globalAlpha = 1;
+}
+const watchOk = () => !G.L.daily && G.i >= 0 && G.i < 30 && !save.seen['sol_' + G.L.id] && (G.stuckN >= 2 || G.struggle >= 3);
+function afterMove() {
+  if (G.undoTipOn) { G.undoTipOn = false; setTip(''); }
+  const dn = G.an.dist[key(G.cr)], prev = G.hist.length ? G.an.dist[key(G.hist[G.hist.length - 1])] : null;
+  if (dn == null && prev != null) { // this move made the level unwinnable
+    G.stuckN++;
+    track('level_stuck', Object.assign(lvP(G.L, G.i), { moves: G.moves, count: G.stuckN }));
+    const g0 = G, k0 = key(G.cr);
+    setTimeout(() => { if (G === g0 && !G.anim && !G.done && !G.failed && key(G.cr) === k0 && $('#ov').hidden && $('#ad').hidden && screen === 'game') showStuck(); }, 650);
+    return;
+  }
+  // levels 4 to 10: the first move that heads away from home teaches Undo, once
+  if (!save.seen.undoTip && !G.L.daily && G.i >= LESSONS && G.i < 10 && dn != null && prev != null && dn > prev) {
+    save.seen.undoTip = true; persist(); G.undoTipOn = true;
+    setTip('That move took you further from home. <b>Undo is free</b>, tap it to take the move back.', 'warn');
+    $('#undo').classList.add('pulse');
+  }
+}
+function showStuck() {
+  const L = G.L, i = G.i, canWatch = watchOk();
+  const act = a => track('stuck_panel_action', Object.assign(lvP(L, i), { action: a, count: G.stuckN }));
+  hardPanel(`${HOMEB}<h2>Out of moves</h2><p>No Slipkin can get home from here. Undo to take that move back and try another way.</p>
+    <div class="trow"><button class="pill" id="sUndo">Undo move</button><button class="pill alt" id="sHint">${BULB} Undo and get a hint</button>${canWatch ? '<button class="pill alt" id="sWatch">Watch the solution <small>free</small></button>' : ''}<button class="pill alt" id="sRe">Restart level</button><button class="pill alt" id="sLook">Look at the board</button></div>`);
+  $('#sUndo').addEventListener('click', () => { act('undo'); undo(); });
+  $('#sHint').addEventListener('click', () => { act('hint'); undo(); askHint(); });
+  $('#sRe').addEventListener('click', () => { act('restart'); restart(); });
+  $('#sLook').addEventListener('click', () => { act('look'); SFX.tap(); closePanel(); });
+  const w = $('#sWatch'); if (w) w.addEventListener('click', () => { act('watch'); watchSolution(); });
+  wireHome();
+  setTimeout(() => { const b = $('#sUndo'); if (b) b.focus({ preventScroll: true }); }, 50);
+}
+function watchSolution() { // levels 1 to 30, once per level: the game plays one way home, then hands it back
+  const L = G.L, i = G.i;
+  save.seen['sol_' + L.id] = true; persist();
+  track('solution_watched', Object.assign(lvP(L, i), { stuck: G.stuckN, retries: G.struggle }));
+  closePanel(); startLevel(i);
+  G.auto = true; G.demo = false; G.lesson = false; G.guide = false;
+  setTip('Watch: this is one way home.', 'hint');
+  setTimeout(autoStep, 900);
+}
+function autoStep() {
+  if (!G || !G.auto || G.done || screen !== 'game') return;
+  if (G.anim || !$('#ov').hidden || !$('#ad').hidden) return setTimeout(autoStep, 200);
+  const h = bestHint(); if (!h) { G.auto = false; return; }
+  move(h.d, true);
+}
+function autoDone() {
+  G.done = true; SFX.win(); confetti(); setTip('That is the way home. Now you try!', 'hint');
+  const i = G.i, g0 = G;
+  setTimeout(() => { if (G !== g0 || screen !== 'game') return; startLevel(i); setTip('Your turn. Undo is free if a move goes wrong.'); }, 1700);
 }
 
 /* ---------- input ---------- */
@@ -2366,7 +2492,7 @@ function tick(t) {
     drawHint(t);
     const order = G.cr.map((_, k) => k).filter(k => G.cr[k][2] <= 2 || G.cr[k][2] === 9).sort((a, b) => crPos(a, t).y - crPos(b, t).y);
     order.forEach(k => G.cr[k][2] === 9 ? drawBlock(k, t) : drawCritter(k, t));
-    drawDemo(t); drawHand(t);
+    drawDemo(t); drawSpot(t); drawHand(t);
     stepParts(c, dt);
   } else if (screen === 'game' && G && G.anim && t - G.anim.t0 >= G.anim.end) finishMove();
   else if (screen === 'title') drawScene(t);

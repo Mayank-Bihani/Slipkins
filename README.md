@@ -6,6 +6,7 @@ An ice-sliding puzzle game. Every swipe sends all the critters gliding across th
 
 - **Worlds:** Frosty Shallows is open from the start. Thin Ice opens at 30 stars, Berry Hollow at 60, Glacier Gorge at 90, Aurora Fields at 120, Summit Storm at 150, Windy Pass at 180, Portal Peaks at 210, Crystal Lake at 240, Gatehouse at 270, Ice Quarry at 300 and Frost Crown at 330. A world can also be opened early with coins.
 - **First minutes:** the first three levels are short lessons with a pointer, and Coins, Daily and the Shop unlock one at a time over the first six levels.
+- **Help for new players (v3.18):** a one-time pop-up names each new piece the first time it shows up and rings it on the board, level 6 gets a pointer for its first two-Slipkin swipe, an Out of moves panel opens as soon as a level can no longer be won, and levels 1 to 30 offer a free Watch the solution after a few failed tries.
 - **Coins and rewards:** coins for every clear and new star, a star chest every 15 stars, a 3-level win streak (coins and a free hint), daily quests, a 7-day gift and the Daily Glide puzzle with its own streak.
 - **Hats and trails:** star hats unlock as your star total grows, more hats and trails are bought with coins.
 - **Shop and ads are demos:** the in-app purchases and ads are clearly labelled mocks. Nothing is charged and no ad network is used yet, in the browser or the Android debug app.
