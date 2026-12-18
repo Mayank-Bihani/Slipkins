@@ -263,6 +263,9 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 .stars svg{width:56px;height:56px;transform:scale(0)}
 .stars svg.on{animation:pop .45s cubic-bezier(.2,1.6,.4,1) forwards}
 .stars svg.off{animation:pop .3s ease-out forwards}
+.wcoin{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px;font:600 22px Fredoka,ui-rounded,sans-serif}.wcoin .camt{display:inline-flex;align-items:center;gap:5px}.wcoin .wcl{font:15px Nunito,sans-serif;color:var(--ink2)}.wcoin .pill.ad{min-height:38px;font-size:15px;margin-left:6px;white-space:nowrap}
+.wmore{margin:10px 0 0;text-align:left}.wmore>summary{list-style:none;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:6px;min-height:40px;font-size:14px;font-weight:700;color:var(--ink2);border-radius:14px}.wmore>summary::-webkit-details-marker{display:none}.wmore>summary::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}.wmore[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}.wmore>summary:focus-visible{outline:2px solid var(--accent,#2d8cff)}
+.panel .wrun.full{justify-content:center;border-top:0;padding-top:2px}
 .earn{display:grid;gap:4px;background:var(--soft);border-radius:18px;padding:10px 14px;margin:10px 0 4px;text-align:left;font-size:14px}
 .earn div{display:flex;justify-content:space-between}
 .earn .tot{border-top:1px solid light-dark(rgba(15,42,68,.12),rgba(255,255,255,.12));padding-top:6px;margin-top:2px;font:600 20px Fredoka,sans-serif;align-items:center}
@@ -1657,13 +1660,13 @@ function wireHome() { const b = $('#oHome'); if (b) b.addEventListener('click', 
 function showWin() {
   const wi = G.win, { st, before, after, lines, coins } = wi, L = G.L;
   const ni = G.i + 1, last = L.daily || ni >= LEVELS.length, endW = !last && LEVELS[ni].w !== L.w;
-  const msg = st === 3 ? `Perfect. ${G.moves} moves, the best there is.` : `Solved in ${G.moves} moves. Par is ${L.par}.`;
+  const mv = G.moves + (G.moves === 1 ? ' move' : ' moves'), msg = st === 3 ? `Perfect. ${mv}, the best there is.` : `Solved in ${mv}. Par is ${L.par}.`;
   const newHats = HATS.filter(h => h.need != null && h.need > before && h.need <= after);
   const newWorlds = WORLDS.map((W, w) => w).filter(w => w > 0 && !save.keys[w] && WORLDS[w].need > before && WORLDS[w].need <= after);
   const chestNew = Math.floor(after / ECON.chestEvery) > Math.floor(before / ECON.chestEvery);
   let unl = newWorlds.map(w => `<div class="unl"><div class="wnum" style="background:${WORLDS[w].col}">${w + 1}</div><div><b>${WORLDS[w].name} is open</b><span>${WORLDS[w].blurb}</span></div></div>`).join('');
   unl += newHats.map(h => `<div class="unl"><canvas data-hat="${h.id}"></canvas><div><b>New: ${h.name}</b><span>Every Slipkin can wear it.</span></div><button class="pill sm" data-wear="${h.id}">Wear it</button></div>`).join('');
-  if (chestNew && (L.daily || G.lesson)) unl += `<div class="unl">${CHEST(false)}<div><b>Star chest is full</b><span>Open it on the Worlds map.</span></div></div>`;
+  if (chestNew) unl += `<div class="unl">${CHEST(false)}<div><b>Star chest is full</b><span>Open it on the Worlds map.</span></div></div>`;
   unl += (wi.feats || []).map(f => `<div class="unl"><div class="wnum" style="background:var(--accent,#2d8cff)">${f === 'coins' ? COIN : f === 'daily' ? '&#9728;' : '&#9733;'}</div><div><b>New: ${UNLOCK[f].name}</b><span>${UNLOCK[f].line}</span></div></div>`).join('');
   const showC = feat('coins'), les = G.lesson;
   let next, note = '';
@@ -1672,22 +1675,26 @@ function showWin() {
   else if (unlocked(ni)) next = `<button class="pill" id="oNext"${endW ? ' data-short="Next world"' : ''}>${endW ? 'On to ' + WORLDS[LEVELS[ni].w].name : les && ni < LESSONS ? 'Next lesson' : 'Next level'}</button>`;
   else { const W = WORLDS[LEVELS[ni].w]; note = `<p class="pnote">${W.name} opens at ${W.need} stars, and you have ${after}. Replay for stars or open it with coins on the map.</p>`; next = '<button class="pill" id="oSel">To the map</button>'; }
   const title = les ? `Lesson ${G.i + 1} done` : L.daily ? 'Daily Glide done' : last ? 'Every Slipkin is home' : endW ? 'World cleared' : ['Home safe', 'Snug as can be', 'Nicely done', 'All tucked in'][G.i % 4];
+  // v3.18: one result line and one coin line; the coin breakdown, win streak and progress bars fold under "Coins and progress"
+  const dbl = rvOn() && coins >= ECON.rvDoubleMin && showC && !les, runFull = wi.run && wi.run.full;
+  const more = showC || (!L.daily && !les);
   hardPanel(`<h2>${title}</h2>
     <div class="stars">${[0, 1, 2].map(k => STAR(k < st)).join('')}</div>
     <p>${msg}</p>
     ${unl}${note}
-    ${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}<div class="tot"><span class="camt">${COIN}<span id="oCoins">0</span></span><span style="font-size:14px;color:var(--ink2);font-family:Nunito">${L.daily ? 'streak ' + save.glide.streak : 'coins earned'}</span></div>${runPips(wi.run)}</div>` : ''}
-    ${!L.daily && !les ? winBars(before, after) : ''}
-    <div class="trow stick">${rvOn() && coins >= ECON.rvDoubleMin && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+    ${showC ? `<div class="wcoin"><span class="camt">${COIN}+<span id="oCoins">0</span></span><span class="wcl">${L.daily ? 'streak ' + save.glide.streak : 'coins'}</span>${dbl ? `<button class="pill ad sm wad" id="oDbl">${ADI} Double with ad</button>` : ''}</div>${runFull ? runPips(wi.run) : ''}` : ''}
+    ${more ? `<details class="wmore"><summary>Coins and progress</summary>${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}${runFull ? '' : runPips(wi.run)}</div>` : ''}${!L.daily && !les ? winBars(before, after) : ''}</details>` : ''}
+    <div class="trow stick">${HOMEF}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button>${next}</div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
-  $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.35 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
+  const fillBars = () => $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.15 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
+  const wm = $('#panel').querySelector('.wmore'); if (wm) wm.addEventListener('toggle', () => { if (wm.open) { fillBars(); track('win_details_open', lvP(L, G.i)); } });
   const g0 = G; let shown = 0;
   const tick = setInterval(() => { const o = $('#oCoins'); if (G !== g0 || !o) return clearInterval(tick); shown = Math.min(coins, shown + Math.max(1, Math.ceil(coins / 12))); o.textContent = shown; tone(700 + shown * 8, .05, 'sine', .06); if (shown >= coins) { clearInterval(tick); paintCoins(true); } }, 70);
   if (unl) setTimeout(() => { if (G === g0) SFX.unlock(); }, 1100);
   paintHats($('#panel'));
   $('#panel').querySelectorAll('[data-wear]').forEach(b => b.addEventListener('click', () => { save.hat = b.dataset.wear; persist(); SFX.dye(); $('#panel').querySelectorAll('[data-wear]').forEach(x => x.textContent = x === b ? 'Wearing' : 'Wear it'); }));
   if ($('#oDbl')) offerSeen('double_coins');
-  const db = $('#oDbl'); if (db) db.addEventListener('click', () => showAd('rv', 'double coins', ok => { if (!ok) return; addCoins(coins, 'ad_double_coins'); db.disabled = true; db.innerHTML = `${CHECK} Doubled: ${camt(coins, '+')} more`; const o = $('#oCoins'); if (o) o.textContent = coins * 2; }));
+  const db = $('#oDbl'); if (db) db.addEventListener('click', () => showAd('rv', 'double coins', ok => { if (!ok) return; addCoins(coins, 'ad_double_coins'); db.disabled = true; db.innerHTML = `${CHECK} Doubled`; const o = $('#oCoins'); if (o) o.textContent = coins * 2; }));
   const goNext = f => { SFX.tap(); maybeInter(f); };
   const nb = $('#oNext'); if (nb) { nb.addEventListener('click', () => goNext(() => startLevel(ni))); setTimeout(() => nb.focus({ preventScroll: true }), 50); }
   const sl = $('#oSel'); if (sl) sl.addEventListener('click', () => goNext(() => { closePanel(); G = null; show('map'); }));
