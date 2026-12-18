@@ -230,8 +230,7 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 .meter b{color:var(--ink);font:600 15px Fredoka,sans-serif}
 #stage{flex:1;position:relative;touch-action:none}
 #stage.stuck canvas{filter:saturate(.45) brightness(.92);transition:filter .3s}
-.stuckb{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2;display:grid;justify-items:center;gap:4px;width:min(88%,340px);padding:10px 14px 12px;border-radius:20px;background:light-dark(#fff1ec,#4a1d14);border:2px solid #ff6b4a;box-shadow:0 8px 20px rgba(0,20,40,.25);text-align:center;animation:rise .35s cubic-bezier(.2,1.4,.4,1) both}
-.stuckb b{font:600 21px Fredoka,ui-rounded,sans-serif;color:light-dark(#b8361c,#ffb39e)}.stuckb span{font-size:14px;color:var(--ink2)}.stuckb div{display:flex;gap:8px;margin-top:4px}.stuckb .pill.sm{min-height:40px;padding:0 18px}
+.meter.stuck{background:#e5533a;color:#fff;padding:8px 16px;flex-wrap:wrap;row-gap:0;text-align:center;max-width:calc(100% - 32px);box-shadow:0 4px 12px rgba(200,60,30,.35);animation:rise .35s cubic-bezier(.2,1.4,.4,1) both}.meter.stuck b{color:#fff;font-size:17px}.meter.stuck span{color:#fff;opacity:.95}
 .foot .ico.pulse#reset{color:#ff6b4a}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #tip{min-height:46px;margin:0 20px;text-align:center;color:var(--ink2);font-size:15.5px;line-height:1.35;display:grid;place-items:center}
@@ -367,7 +366,7 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
     <button class="ico" id="gMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg></button>
   </div>
   <div class="meter" id="meter"></div>
-  <div id="stage"><canvas id="cv" aria-label="Puzzle board. Swipe or use arrow keys to slide."></canvas><div class="stuckb" id="stuckB" hidden role="status"><b>Out of moves</b><span>No Slipkin can get home from here</span><div><button class="pill sm" id="sbUndo">Undo</button><button class="pill sm alt" id="sbRe">Restart</button></div></div></div>
+  <div id="stage"><canvas id="cv" aria-label="Puzzle board. Swipe or use arrow keys to slide."></canvas></div>
   <div id="tip"></div>
   <div class="foot">
     <button class="ico" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Undo</button>
@@ -1563,7 +1562,7 @@ function startL(L, i) {
   if (G.lesson && i === 0 && !G.struggle) track('tutorial_begin', {});
   introFor(L, i);
 }
-function setTip(txt, cls) { const t = $('#tip'); t.innerHTML = txt; t.className = cls || ''; }
+function setTip(txt, cls) { const t = $('#tip'), b = /^\s*(<span class="lesson">.*?<\/span>)\s*([\s\S]*)$/.exec(txt || ''); t.innerHTML = b ? b[1] + (b[2] ? '<span>' + b[2] + '</span>' : '') : (txt ? '<span>' + txt + '</span>' : ''); t.className = cls || ''; }
 function updateHud() {
   if (!G) return;
   $('#mv').textContent = G.moves;
@@ -1572,10 +1571,10 @@ function updateHud() {
   paintCoins();
   // star meter (v3.18): counts moves against par only, so it never shows whether a move was on the way home
   const dn = G.an.dist[key(G.cr)], m = $('#meter'), stuck = dn == null && !G.done && !G.failed;
-  $('#stuckB').hidden = !stuck; $('#stage').classList.toggle('stuck', stuck);
+  $('#stage').classList.toggle('stuck', stuck); m.classList.toggle('stuck', stuck);
   $('#undo').classList.toggle('pulse', stuck && G.hist.length > 0 || G.urT === 1); $('#reset').classList.toggle('pulse', stuck || G.urT === 2);
   if (G.done) { m.innerHTML = `<span class="ms">${[0, 1, 2].map(k => STAR(k < G.win.st)).join('')}</span><b>Home!</b>`; return; }
-  if (stuck && !G.failed && !G.urT) setTip('<b>Out of moves.</b> Undo a move or restart the level.', 'warn');
+  if (stuck) { m.innerHTML = '<b>Out of moves</b><span>Undo or Restart to keep going</span>'; return; }
   const p2 = G.L.par + Math.max(2, Math.ceil(G.L.par * .35)), s = starsFor(G.L, G.moves + 1);
   const left = s === 3 ? G.L.par - G.moves : p2 - G.moves, mv = n => n + (n === 1 ? ' move' : ' moves');
   const kin = G.cr.filter(o => o[2] <= 2), home = kin.filter(o => '123'.indexOf(G.g[o[1]][o[0]]) === o[2]).length;
@@ -1697,8 +1696,7 @@ function restart() { if (!G) return; const urDone = G.urT === 2; track('level_re
 }
 $('#undo').addEventListener('click', undo);
 $('#reset').addEventListener('click', restart);
-$('#sbUndo').addEventListener('click', () => { track('stuck_banner_action', Object.assign(lvP(G.L, G.i), { action: 'undo' })); undo(); });
-$('#sbRe').addEventListener('click', () => { track('stuck_banner_action', Object.assign(lvP(G.L, G.i), { action: 'restart' })); restart(); });
+
 
 /* ---------- hints ---------- */
 $('#hintB').addEventListener('click', () => { audio(); SFX.tap(); askHint(); });
@@ -1930,7 +1928,7 @@ function afterMove() {
 function showStuck() {
   const L = G.L, i = G.i, canWatch = watchOk();
   const act = a => track('stuck_panel_action', Object.assign(lvP(L, i), { action: a, count: G.stuckN }));
-  hardPanel(`${HOMEB}<h2>Out of moves</h2><p>No Slipkin can get home from here. Undo to take that move back and try another way.</p>
+  hardPanel(`${HOMEB}<h2>Out of moves</h2><p>No Slipkin can reach its nest from here. <b>The level isn't over:</b> undo your last move or restart to keep playing.</p>
     <div class="trow"><button class="pill" id="sUndo">Undo move</button><button class="pill alt" id="sHint">${BULB} Undo and get a hint</button>${canWatch ? '<button class="pill alt" id="sWatch">Watch the solution <small>free</small></button>' : ''}<button class="pill alt" id="sRe">Restart level</button><button class="pill alt" id="sLook">Look at the board</button></div>`);
   $('#sUndo').addEventListener('click', () => { act('undo'); undo(); });
   $('#sHint').addEventListener('click', () => { act('hint'); undo(); askHint(); });
