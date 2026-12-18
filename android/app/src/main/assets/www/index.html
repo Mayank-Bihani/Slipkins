@@ -57,6 +57,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 @keyframes bump{40%{transform:scale(1.18)}}
 /* title */
 #title canvas{position:absolute;inset:0;width:100%;height:100%}
+.tTheme{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);z-index:3;width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--ink);border:0;display:grid;place-items:center;box-shadow:0 3px 10px var(--shadow)}.tTheme svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.tTheme svg path:only-child{fill:currentColor;stroke:none}
 .tcard{position:relative;margin:max(8vh,40px) auto auto;text-align:center;display:grid;gap:12px;justify-items:center;padding:0 20px}
 #title h1{font-size:clamp(56px,16vw,92px);line-height:1;margin:0;font-weight:700;color:light-dark(#0f2a44,#fff);text-shadow:0 4px 0 light-dark(#fff,#2b6f99);letter-spacing:.5px}
 #title h1 em{display:block;font-style:normal;font-size:.32em;letter-spacing:3px;color:var(--accent);text-shadow:none;margin-top:4px}
@@ -228,6 +229,10 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 .meter .ms svg.off{transform:scale(.8)}
 .meter b{color:var(--ink);font:600 15px Fredoka,sans-serif}
 #stage{flex:1;position:relative;touch-action:none}
+#stage.stuck canvas{filter:saturate(.45) brightness(.92);transition:filter .3s}
+.stuckb{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2;display:grid;justify-items:center;gap:4px;width:min(88%,340px);padding:10px 14px 12px;border-radius:20px;background:light-dark(#fff1ec,#4a1d14);border:2px solid #ff6b4a;box-shadow:0 8px 20px rgba(0,20,40,.25);text-align:center;animation:rise .35s cubic-bezier(.2,1.4,.4,1) both}
+.stuckb b{font:600 21px Fredoka,ui-rounded,sans-serif;color:light-dark(#b8361c,#ffb39e)}.stuckb span{font-size:14px;color:var(--ink2)}.stuckb div{display:flex;gap:8px;margin-top:4px}.stuckb .pill.sm{min-height:40px;padding:0 18px}
+.foot .ico.pulse#reset{color:#ff6b4a}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #tip{min-height:46px;margin:0 20px;text-align:center;color:var(--ink2);font-size:15.5px;line-height:1.35;display:grid;place-items:center}
 #tip.warn{color:light-dark(#b8361c,#ff9a80)}
@@ -263,6 +268,7 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 .stars svg.off{animation:pop .3s ease-out forwards}
 .wcoin{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px;font:600 22px Fredoka,ui-rounded,sans-serif}.wcoin .camt{display:inline-flex;align-items:center;gap:5px}.wcoin .wcl{font:15px Nunito,sans-serif;color:var(--ink2)}.wcoin .pill.ad{min-height:38px;font-size:15px;margin-left:6px;white-space:nowrap}
 .wmore{margin:10px 0 0;text-align:left}.wmore>summary{list-style:none;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:6px;min-height:40px;font-size:14px;font-weight:700;color:var(--ink2);border-radius:14px}.wmore>summary::-webkit-details-marker{display:none}.wmore>summary::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}.wmore[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}.wmore>summary:focus-visible{outline:2px solid var(--accent,#2d8cff)}
+.wmore .wq{font-size:14px;margin:8px 2px 0;color:var(--ink2);text-align:left}
 .panel .wrun.full{justify-content:center;border-top:0;padding-top:2px}
 .earn{display:grid;gap:4px;background:var(--soft);border-radius:18px;padding:10px 14px;margin:10px 0 4px;text-align:left;font-size:14px}
 .earn div{display:flex;justify-content:space-between}
@@ -300,6 +306,7 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 <body>
 <section id="title" class="screen">
   <canvas id="scene" aria-hidden="true"></canvas>
+  <button class="ico themeBtn tTheme" aria-label="Switch theme"></button>
   <div class="tcard">
     <h1>Slipkins<em>WORLDS 2</em></h1>
     <p>Swipe to slide the little ones home across the ice.</p>
@@ -360,7 +367,7 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
     <button class="ico" id="gMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg></button>
   </div>
   <div class="meter" id="meter"></div>
-  <div id="stage"><canvas id="cv" aria-label="Puzzle board. Swipe or use arrow keys to slide."></canvas></div>
+  <div id="stage"><canvas id="cv" aria-label="Puzzle board. Swipe or use arrow keys to slide."></canvas><div class="stuckb" id="stuckB" hidden role="status"><b>Out of moves</b><span>No Slipkin can get home from here</span><div><button class="pill sm" id="sbUndo">Undo</button><button class="pill sm alt" id="sbRe">Restart</button></div></div></div>
   <div id="tip"></div>
   <div class="foot">
     <button class="ico" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Undo</button>
@@ -724,7 +731,7 @@ const TAB_FEAT = { daily: 'daily', shop: 'shop', closet: 'shop' };
 const KEY = 'slipkins.worlds2.v1', OLDKEY = 'slipkins.worlds.v1';
 const fresh = () => ({
   v: 2, stars: {}, best: {}, skipped: {}, coins: ECON.startCoins, hints: ECON.startHints,
-  hats: [], trails: [''], hat: '', trail: '', mute: false, vib: true, seen: {}, keys: {}, chests: 0, run: 0,
+  hats: [], trails: [''], hat: '', trail: '', mute: false, vib: true, theme: '', seen: {}, keys: {}, chests: 0, run: 0,
   login: { last: '', idx: 0 }, glide: { last: '', streak: 0, best: 0, res: {} },
   day: { d: '', q: [], bonus: false, rvc: 0, rvh: 0, inter: 0 },
   iap: {}, cur: '', fast: false, offerSeen: false,
@@ -749,6 +756,15 @@ try {
   }
 } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+/* theme (v3.18): follows the phone by default; the player's own pick is kept */
+const sysDark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const isDark = () => save.theme ? save.theme === 'dark' : sysDark();
+function applyTheme() { if (save.theme) document.documentElement.dataset.theme = save.theme; else delete document.documentElement.dataset.theme; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? '#0b1c2e' : '#cfeefa'; if (NATIVE && NATIVE.setDark) try { NATIVE.setDark(isDark()); } catch (e) {}
+  document.querySelectorAll('.themeBtn').forEach(b => { b.innerHTML = isDark() ? SUN_I : MOON_I; b.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode'); }); }
+const themeLabel = () => 'Theme: ' + (save.theme === 'dark' ? 'Dark' : save.theme === 'light' ? 'Light' : 'Auto (phone)');
+const SUN_I = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>';
+const MOON_I = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>';
+function setTheme(t) { save.theme = t; persist(); applyTheme(); track('theme_change', { theme: t || 'auto' }); }
 
 const starsOf = i => save.stars[LEVELS[i].id];
 const doneLv = i => starsOf(i) != null || !!save.skipped[LEVELS[i].id];
@@ -798,7 +814,7 @@ function quest(ev, n) {
   save.day.q.forEach(x => {
     const Q = QUESTS.find(y => y.id === x.id); if (!Q || Q.ev !== ev || x.p >= Q.goal) return;
     x.p = Math.min(Q.goal, x.p + (n || 1)); changed = true;
-    if (x.p >= Q.goal) toast(CHECK + ' Quest done: ' + Q.text + '. Claim it in Daily.');
+    if (x.p >= Q.goal) { if (G && screen === 'game') (G.questsDone = G.questsDone || []).push(Q.text); else toast(CHECK + ' Quest done: ' + Q.text + '. Claim it in Daily.'); } // v3.18: no pop-ups during play
   });
   if (changed) { persist(); paintDots(); }
 }
@@ -847,6 +863,8 @@ const SFX = {
   undo: () => tone(440, .1, 'sine', .14, 300),
   unlock: () => [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => { tone(f, .3, 'triangle', .16, null, i * .07); tone(f * 1.5, .5, 'sine', .06, null, .3 + i * .05); })
 };
+applyTheme();
+document.querySelectorAll('.themeBtn').forEach(b => b.addEventListener('click', () => { SFX.tap(); setTheme(isDark() ? 'light' : 'dark'); }));
 const SND_ON = '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
 const SND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
 function paintSnd() { document.querySelectorAll('.sndBtn').forEach(b => { b.innerHTML = save.mute ? SND_OFF : SND_ON; b.setAttribute('aria-label', save.mute ? 'Sound off, tap to turn on' : 'Sound on, tap to mute'); }); }
@@ -863,7 +881,7 @@ function readTheme() {
 }
 readTheme();
 new MutationObserver(() => { readTheme(); sceneDirty = true; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readTheme(); sceneDirty = true; });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); readTheme(); sceneDirty = true; });
 
 const STAR = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : 'off'}"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1L3.2 9.2l6.1-.8z" fill="${on ? '#ffc22b' : 'var(--soft)'}" stroke="${on ? '#df9600' : 'var(--ink2)'}" stroke-width="1.4" stroke-linejoin="round" opacity="${on ? 1 : .55}"/></svg>`;
 const LOCK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
@@ -1196,7 +1214,7 @@ function buildShop() {
   $('#tDay').addEventListener('click', () => { dayOffset++; SFX.tap(); toast('Demo clock moved to ' + today()); paintDots(); buildShop(); });
   $('#tReset').addEventListener('click', () => {
     softPanel(`<h2>Reset everything?</h2><p>Stars, coins, hats, streaks and demo purchases on this device go back to the start.</p><div class="trow"><button class="pill" id="rYes">Reset</button><button class="pill alt" data-close>Keep my progress</button></div>`);
-    $('#rYes').addEventListener('click', () => { const m = save.mute; save = fresh(); save.mute = m; persist(); dayOffset = 0; closePanel(); paintCoins(true); show('title'); });
+    $('#rYes').addEventListener('click', () => { const m = save.mute, th = save.theme; save = fresh(); save.mute = m; save.theme = th; persist(); dayOffset = 0; closePanel(); paintCoins(true); show('title'); });
   });
 }
 /* ---------- Play purchases (v3.18) ----------
@@ -1552,20 +1570,16 @@ function updateHud() {
   $('#par').textContent = `moves · par ${G.L.par}`;
   $('#undo').disabled = !G.hist.length; $('#undo').style.opacity = G.hist.length ? 1 : .45;
   paintCoins();
-  // live star meter: the best result still possible from this position
-  const dn = G.an.dist[key(G.cr)], m = $('#meter');
+  // star meter (v3.18): counts moves against par only, so it never shows whether a move was on the way home
+  const dn = G.an.dist[key(G.cr)], m = $('#meter'), stuck = dn == null && !G.done && !G.failed;
+  $('#stuckB').hidden = !stuck; $('#stage').classList.toggle('stuck', stuck);
+  $('#undo').classList.toggle('pulse', stuck && G.hist.length > 0 || G.urT === 1); $('#reset').classList.toggle('pulse', stuck || G.urT === 2);
   if (G.done) { m.innerHTML = `<span class="ms">${[0, 1, 2].map(k => STAR(k < G.win.st)).join('')}</span><b>Home!</b>`; return; }
-  if (dn == null) {
-    m.innerHTML = `<span class="ms">${[0, 1, 2].map(() => STAR(false)).join('')}</span><b>Stuck</b><span>no way home from here</span>`;
-    $('#undo').classList.toggle('pulse', G.hist.length > 0);
-    if (!G.failed) setTip('No Slipkin can reach home from here. Undo a move or restart.', 'warn');
-    return;
-  }
-  $('#undo').classList.remove('pulse');
-  const fin = G.moves + dn, s = starsFor(G.L, fin);
-  const left = G.L.par - G.moves;
+  if (stuck && !G.failed && !G.urT) setTip('<b>Out of moves.</b> Undo a move or restart the level.', 'warn');
+  const p2 = G.L.par + Math.max(2, Math.ceil(G.L.par * .35)), s = starsFor(G.L, G.moves + 1);
+  const left = s === 3 ? G.L.par - G.moves : p2 - G.moves, mv = n => n + (n === 1 ? ' move' : ' moves');
   const kin = G.cr.filter(o => o[2] <= 2), home = kin.filter(o => '123'.indexOf(G.g[o[1]][o[0]]) === o[2]).length;
-  m.innerHTML = `<span class="ms">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span><b>${s === 3 ? '3 stars possible' : s + (s > 1 ? ' stars' : ' star') + ' at best'}</b><span>${kin.length > 1 ? home + ' of ' + kin.length + ' home · ' : ''}${s === 3 ? (left > 0 ? left + ' to par' : 'at par') : 'par ' + G.L.par}</span>`;
+  m.innerHTML = `<span class="ms">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span><b>${s === 3 ? mv(left) + ' left for 3 stars' : s === 2 ? mv(left) + ' left for 2 stars' : '1 star'}</b><span>${kin.length > 1 ? home + ' of ' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`;
 }
 function markHappy(silent) {
   G.cr.forEach((o, k) => {
@@ -1674,12 +1688,17 @@ function undo() {
   track('undo_used', Object.assign(lvP(G.L, G.i), { moves: G.moves }));
   G.cr = G.hist.pop(); G.moves = Math.max(0, G.moves - 1); G.failed = false; G.fallA = null; G.usedUndo = true;
   G.hint = null; setTip('');
+  if (G.urT === 1) { G.urT = 2; track('tutorial_undo_restart', Object.assign(lvP(G.L, G.i), { step: 'restart_shown' })); setTip('<span class="lesson">Restart</span> Tap <b>Restart</b> to put everything back where it began.', 'hint'); }
   closePanel(); SFX.undo(); markHappy(true); updateHud();
 }
 function breakRun() { if (G && !G.done && !G.L.daily && save.run) { save.run = 0; persist(); } }
-function restart() { if (!G) return; track('level_restart', Object.assign(lvP(G.L, G.i), { moves: G.moves, stuck: G.an.dist[key(G.cr)] == null ? 1 : 0 })); breakRun(); G.struggle++; SFX.undo(); G.i >= 0 ? startLevel(G.i) : startDaily(); }
+function restart() { if (!G) return; const urDone = G.urT === 2; track('level_restart', Object.assign(lvP(G.L, G.i), { moves: G.moves, stuck: G.an.dist[key(G.cr)] == null ? 1 : 0 })); breakRun(); G.struggle++; SFX.undo(); G.i >= 0 ? startLevel(G.i) : startDaily();
+  if (urDone) { save.seen.urTut = true; persist(); track('tutorial_undo_restart', Object.assign(lvP(G.L, G.i), { step: 'done' })); setTip('Undo and Restart are always free. Use them as often as you like.', 'hint'); G.struggle = Math.max(0, G.struggle - 1); }
+}
 $('#undo').addEventListener('click', undo);
 $('#reset').addEventListener('click', restart);
+$('#sbUndo').addEventListener('click', () => { track('stuck_banner_action', Object.assign(lvP(G.L, G.i), { action: 'undo' })); undo(); });
+$('#sbRe').addEventListener('click', () => { track('stuck_banner_action', Object.assign(lvP(G.L, G.i), { action: 'restart' })); restart(); });
 
 /* ---------- hints ---------- */
 $('#hintB').addEventListener('click', () => { audio(); SFX.tap(); askHint(); });
@@ -1716,6 +1735,7 @@ $('#gMenu').addEventListener('click', () => {
     <button class="pill" data-close>Keep playing</button>
     <button class="pill alt" id="mSnd">${save.mute ? 'Sound: off' : 'Sound: on'}</button>
     ${'vibrate' in navigator ? `<button class="pill alt" id="mVib">${save.vib === false ? 'Vibration: off' : 'Vibration: on'}</button>` : ''}
+    <button class="pill alt" id="mTheme">${themeLabel()}</button>
     <button class="pill alt" id="mHow">How to play</button>
     ${canSkip ? `<button class="pill alt" id="mSkip">Skip level · ${camt(ECON.skip)}</button>` : ''}
     <button class="pill alt" id="mMap">${G.L.daily ? 'Back to Daily' : 'Back to worlds'}</button>
@@ -1723,11 +1743,12 @@ $('#gMenu').addEventListener('click', () => {
     ${privacyChoices() ? '<button class="pill alt" id="mPriv">Privacy choices</button>' : ''}</div>
     ${canSkip ? '<p class="pnote">Skipping opens the next level. You can come back for the stars any time.</p>' : ''}<p class="ver">Slipkins Worlds 2 · ${VERSION}</p>`);
   const mv = $('#mVib'); if (mv) mv.addEventListener('click', () => { save.vib = save.vib === false; persist(); mv.textContent = save.vib ? 'Vibration: on' : 'Vibration: off'; buzz(20); });
+  $('#mTheme').addEventListener('click', () => { SFX.tap(); setTheme(save.theme === '' ? 'light' : save.theme === 'light' ? 'dark' : ''); $('#mTheme').textContent = themeLabel(); });
   $('#mSnd').addEventListener('click', () => { save.mute = !save.mute; persist(); paintSnd(); $('#mSnd').textContent = save.mute ? 'Sound: off' : 'Sound: on'; if (!save.mute) SFX.tap(); });
   $('#mHow').addEventListener('click', () => softPanel(`<h2>How to play</h2><div class="earn" style="font-size:14.5px;line-height:1.4">
     <div>Swipe to slide every Slipkin at once. Each glides until a rock, the edge, a friend or a snowdrift stops it.</div>
     <div>Land each one on the nest of its colour. Holes mean a splash, berries change colour.</div>
-    <div>The star meter shows the best result still possible. Match par for 3 stars.</div>${piecesOn(G.L, G.i).filter(p => p.k !== 'start' && p.k !== 'hard').map(p => `<div><b>${p.name}:</b> ${p.line}</div>`).join('')}</div><div class="trow"><button class="pill" data-close>Got it</button></div>`));
+    <div>The star meter counts your moves. Finish within par for 3 stars.</div>${piecesOn(G.L, G.i).filter(p => p.k !== 'start' && p.k !== 'hard').map(p => `<div><b>${p.name}:</b> ${p.line}</div>`).join('')}</div><div class="trow"><button class="pill" data-close>Got it</button></div>`));
   const sk = $('#mSkip'); if (sk) sk.addEventListener('click', () => {
     if (save.coins < ECON.skip) { closePanel(); return noCoins(ECON.skip); }
     spend(ECON.skip, 'skip_level'); save.run = 0; save.skipped[G.L.id] = true; save.st.skips++; persist(); closePanel(); toast('Level skipped'); startLevel(G.i + 1);
@@ -1794,13 +1815,13 @@ function showWin() {
   const title = les ? `Lesson ${G.i + 1} done` : L.daily ? 'Daily Glide done' : last ? 'Every Slipkin is home' : endW ? 'World cleared' : ['Home safe', 'Snug as can be', 'Nicely done', 'All tucked in'][G.i % 4];
   // v3.18: one result line and one coin line; the coin breakdown, win streak and progress bars fold under "Coins and progress"
   const dbl = rvOn() && coins >= ECON.rvDoubleMin && showC && !les, runFull = wi.run && wi.run.full;
-  const more = showC || (!L.daily && !les);
+  const more = showC || (!L.daily && !les) || (G.questsDone || []).length;
   hardPanel(`<h2>${title}</h2>
     <div class="stars">${[0, 1, 2].map(k => STAR(k < st)).join('')}</div>
     <p>${msg}</p>
     ${unl}${note}
     ${showC ? `<div class="wcoin"><span class="camt">${COIN}+<span id="oCoins">0</span></span><span class="wcl">${L.daily ? 'streak ' + save.glide.streak : 'coins'}</span>${dbl ? `<button class="pill ad sm wad" id="oDbl">${ADI} Double with ad</button>` : ''}</div>${runFull ? runPips(wi.run) : ''}` : ''}
-    ${more ? `<details class="wmore"><summary>Coins and progress</summary>${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}${runFull ? '' : runPips(wi.run)}</div>` : ''}${!L.daily && !les ? winBars(before, after) : ''}</details>` : ''}
+    ${more ? `<details class="wmore"><summary>Coins and progress</summary>${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}${runFull ? '' : runPips(wi.run)}</div>` : ''}${(G.questsDone || []).map(q => `<div class="wq">${CHECK} Quest done: ${q}. Claim it in Daily.</div>`).join('')}${!L.daily && !les ? winBars(before, after) : ''}</details>` : ''}
     <div class="trow stick">${HOMEF}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button>${next}</div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
   const fillBars = () => $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.15 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
@@ -1892,7 +1913,6 @@ function drawSpot(t) { // rings round the new piece while its pop-up is up, and 
 }
 const watchOk = () => !G.L.daily && G.i >= 0 && G.i < 30 && !save.seen['sol_' + G.L.id] && (G.stuckN >= 2 || G.struggle >= 3);
 function afterMove() {
-  if (G.undoTipOn) { G.undoTipOn = false; setTip(''); }
   const dn = G.an.dist[key(G.cr)], prev = G.hist.length ? G.an.dist[key(G.hist[G.hist.length - 1])] : null;
   if (dn == null && prev != null) { // this move made the level unwinnable
     G.stuckN++;
@@ -1901,11 +1921,10 @@ function afterMove() {
     setTimeout(() => { if (G === g0 && !G.anim && !G.done && !G.failed && key(G.cr) === k0 && $('#ov').hidden && $('#ad').hidden && screen === 'game') showStuck(); }, 650);
     return;
   }
-  // levels 4 to 10: the first move that heads away from home teaches Undo, once
-  if (!save.seen.undoTip && !G.L.daily && G.i >= LESSONS && G.i < 10 && dn != null && prev != null && dn > prev) {
-    save.seen.undoTip = true; persist(); G.undoTipOn = true;
-    setTip('That move took you further from home. <b>Undo is free</b>, tap it to take the move back.', 'warn');
-    $('#undo').classList.add('pulse');
+  // levels 4 to 10, once: a short lesson on Undo, then Restart (v3.18)
+  if (!G.urT && !save.seen.urTut && !G.L.daily && G.i >= LESSONS && G.i < 10 && !G.done && dn != null) {
+    G.urT = 1; track('tutorial_undo_restart', Object.assign(lvP(G.L, G.i), { step: 'undo_shown' }));
+    setTip('<span class="lesson">Undo</span> Tap <b>Undo</b> to take back your last move. It is free.', 'hint'); updateHud();
   }
 }
 function showStuck() {

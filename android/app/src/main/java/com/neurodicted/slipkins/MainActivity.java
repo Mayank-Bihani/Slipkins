@@ -334,6 +334,11 @@ public class MainActivity extends Activity {
 
         /** The game page has started: purchases waiting to be granted are handed over now. */
         @JavascriptInterface
+        public void setDark(boolean dark) {
+            runOnUiThread(() -> applySystemBars(dark));
+        }
+
+        @JavascriptInterface
         public void pageReady() {
             runOnUiThread(() -> { if (billing != null) billing.gameReady(); });
         }
@@ -380,14 +385,20 @@ public class MainActivity extends Activity {
     }
 
     /** Dark icons on the light theme, light icons on the dark theme. */
-    @SuppressWarnings("deprecation")
     private void applySystemBars() {
+        applySystemBars((getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    /** v3.18: the page can pick light or dark itself (the player's theme button), so the bars follow the page. */
+    @SuppressWarnings("deprecation")
+    private void applySystemBars(boolean night) {
         Window w = getWindow();
-        int bg = getColor(R.color.bg);
+        int bg = night ? 0xFF0B1C2E : 0xFFCFEEFA;
         w.setStatusBarColor(bg);
         w.setNavigationBarColor(bg);
-        boolean night = (getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        if (root != null) root.setBackgroundColor(bg);
+        if (web != null) web.setBackgroundColor(bg);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController c = w.getInsetsController();
             if (c != null) {
