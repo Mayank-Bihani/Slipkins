@@ -1,15 +1,15 @@
+plugins {
+    id 'com.android.application'
+    id 'com.google.gms.google-services'
+    id 'com.google.firebase.crashlytics'
+}
+
 // Ads and in-app purchase ids live in ../monetization.properties (TODO_ placeholders until the real ones come in).
 def money = new Properties()
 file('../monetization.properties').withInputStream { money.load(it) }
 def moneyValue = { String k -> (money.getProperty(k) ?: '').trim() }
 // AdMob refuses to start without an app id in the manifest, so Google's public sample app id stands in until the real one is set.
 def admobAppId = moneyValue('admob.appId').startsWith('TODO_') || moneyValue('admob.appId').isEmpty() ? 'ca-app-pub-3940256099942544~3347511713' : moneyValue('admob.appId')
-
-plugins {
-    id 'com.android.application'
-    id 'com.google.gms.google-services'
-    id 'com.google.firebase.crashlytics'
-}
 
 android {
     namespace 'com.neurodicted.slipkins'
