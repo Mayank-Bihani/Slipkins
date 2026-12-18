@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Sets the daily reminder again after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Ads (v3.18): the advertising ID, for ad measurement and frequency limits. Players can reset or delete it in
+         Android settings, and it is never read for children's ads. Play Console's ads ID declaration must say Yes. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
 
     <application
         android:name=".SlipkinsApp"
@@ -25,6 +28,17 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="news" />
+        <!-- AdMob app ID from android/monetization.properties (Google's public sample ID until the real one is set). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+        <!-- Start Google Mobile Ads off the main thread so the first frame of the game is not held up. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
+            android:value="true" />
 
         <!-- Back button: targeting Android 16 (API 36) would stop onBackPressed by default; this keeps the
              game's own back handling (close panel, go to map) working. -->

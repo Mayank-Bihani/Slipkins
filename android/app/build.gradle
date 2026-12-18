@@ -1,3 +1,10 @@
+// Ads and in-app purchase ids live in ../monetization.properties (TODO_ placeholders until the real ones come in).
+def money = new Properties()
+file('../monetization.properties').withInputStream { money.load(it) }
+def moneyValue = { String k -> (money.getProperty(k) ?: '').trim() }
+// AdMob refuses to start without an app id in the manifest, so Google's public sample app id stands in until the real one is set.
+def admobAppId = moneyValue('admob.appId').startsWith('TODO_') || moneyValue('admob.appId').isEmpty() ? 'ca-app-pub-3940256099942544~3347511713' : moneyValue('admob.appId')
+
 plugins {
     id 'com.android.application'
     id 'com.google.gms.google-services'
@@ -13,8 +20,16 @@ android {
         applicationId 'com.neurodicted.slipkins'
         minSdk 26
         targetSdk 36
-        versionCode 12
-        versionName '3.17'
+        versionCode 13
+        versionName '3.18'
+
+        manifestPlaceholders = [admobAppId: admobAppId]
+        ['max.sdkKey', 'max.rewarded', 'max.interstitial', 'max.banner',
+         'levelplay.appKey', 'levelplay.rewarded', 'levelplay.interstitial', 'levelplay.banner',
+         'admob.appId', 'admob.rewarded', 'admob.interstitial', 'admob.banner',
+         'play.licenseKey'].each { k ->
+            buildConfigField 'String', k.replace('.', '_').toUpperCase(), '"' + moneyValue(k).replace('"', '') + '"'
+        }
     }
 
     signingConfigs {
@@ -68,5 +83,19 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-config'
-    // Google Mobile Ads (AdMob). Uses Google's test ad units until an ad network is chosen.
+
+    // Ads (v3.18): three mediations in a chain set by Remote Config. One Google Mobile Ads version for everything:
+    // MAX's Google adapter 25.6.0.0 is built for play-services-ads 25.6.0, so both are pinned together.
+    // LevelPlay's own Google adapter is left out on purpose: its 5.x versions use Google's Next-Gen ads SDK,
+    // which cannot sit next to play-services-ads in one app. Google demand comes through MAX and AdMob itself.
+    implementation 'com.applovin:applovin-sdk:13.7.1'
+    implementation 'com.applovin.mediation:google-adapter:25.6.0.0'
+    implementation 'com.unity3d.ads-mediation:mediation-sdk:9.8.0'
+    implementation 'com.google.android.gms:play-services-ads:25.6.0'
+    // Consent (GDPR and US states) through Google's User Messaging Platform, read by all three mediations
+    implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
+    // Google Play Billing for the seven in-app products
+    implementation 'com.android.billingclient:billing:8.0.0'
+    // Google Play in-app updates (soft prompt and forced update, steered by Remote Config).
+    implementation 'com.google.android.play:app-update:2.1.0'
 }

@@ -44,8 +44,8 @@ import java.util.Map;
  *
  * Since v3.14 the page also talks to the app through window.SlipkinsNative (see Bridge below):
  * game events go to Firebase Analytics, page errors to Crashlytics, and the player can turn on a daily
- * Daily Glide reminder. Ads stay the game's own demo ads until the ad setup is chosen: an ad manager can
- * later add showAd(format, placement, id) and banner(...) to the bridge, and the game uses them when present.
+ * Daily Glide reminder. Since v3.18 the bridge also shows real ads ({@link Ads}: MAX, LevelPlay, AdMob),
+ * sells the seven Play products ({@link Billing}) and asks for privacy consent ({@link Consent}).
  */
 public class MainActivity extends Activity {
 
@@ -69,6 +69,9 @@ public class MainActivity extends Activity {
     private int nightMode;
     private int jsErrors;
     private static final int REQ_NOTIFY = 7;
+    private Ads ads;
+    private Updates updates;
+    private Billing billing;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -124,11 +127,47 @@ public class MainActivity extends Activity {
         } else {
             web.loadUrl(START_URL);
         }
+        startMoney();
+    }
+
+    /** Ads and purchases (v3.18). Ads wait for the consent answer; purchases do not need it. */
+    private void startMoney() {
+        ads = new Ads(new Ads.Host() {
+            @Override public Activity activity() { return MainActivity.this; }
+            @Override public void js(String code) { MainActivity.this.js(code); }
+            @Override public FrameLayout overlay() { return root; }
+            @Override public View web() { return web; }
+        });
+        billing = new Billing(new Billing.Host() {
+            @Override public Activity activity() { return MainActivity.this; }
+            @Override public void js(String code) { MainActivity.this.js(code); }
+            @Override public void purchased(String id, boolean isNew) {
+                runOnUiThread(() -> {
+                    if (ads == null) return;
+                    if (Billing.NOADS.equals(id)) ads.setNoAds(true);
+                    if (isNew) ads.purchaseMade();
+                });
+            }
+        });
+        updates = new Updates(this);
+        Rc.whenReady(() -> {
+            if (isFinishing() || ads == null) return;
+            js("window.slipkins&&slipkins.setAdConfig&&slipkins.setAdConfig(" + Rc.gameConfigJson() + ")");
+            billing.start();
+            updates.check();
+            Consent.gather(this, () -> { if (ads != null) ads.start(); });
+        });
     }
 
     /** Runs a line of script in the page, from any thread. */
     private void js(String code) {
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == Updates.REQUEST_CODE && updates != null) updates.onResult(resultCode);
     }
 
     @Override
@@ -210,6 +249,93 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean storeBuild() {
             return !BuildConfig.DEBUG;
+        }
+
+        // ---------- ads (v3.18) ----------
+
+        /** Switches, pacing and payouts from Remote Config, as JSON. */
+        @JavascriptInterface
+        public String adConfig() {
+            return Rc.gameConfigJson();
+        }
+
+        /** Is an ad of this format ("rewarded" or "interstitial") loaded and ready to show now? */
+        @JavascriptInterface
+        public boolean adReady(String format) {
+            return ads != null && ads.ready(format);
+        }
+
+        /** Shows an ad; the answer comes back as slipkins.adDone(id, shown, earned). */
+        @JavascriptInterface
+        public void showAd(String format, String placement, int id) {
+            runOnUiThread(() -> { if (ads != null) ads.show(format, placement, id); else js("window.slipkins&&slipkins.adDone(" + id + ",false,false)"); });
+        }
+
+        /** The map's banner strip, in page pixels; on=false hides the banner. */
+        @JavascriptInterface
+        public void banner(boolean on, double left, double top, double width, double height, double innerWidth) {
+            runOnUiThread(() -> { if (ads != null) ads.banner(on, left, top, width, height, innerWidth); });
+        }
+
+        /** Remove ads is owned: no interstitials or banners from now on, even if the page is cleared. */
+        @JavascriptInterface
+        public void setNoAds(boolean on) {
+            runOnUiThread(() -> { if (ads != null && on) ads.setNoAds(true); });
+        }
+
+        /** True where the law asks for a way to change privacy choices (the game then shows the button). */
+        @JavascriptInterface
+        public boolean privacyOptionsRequired() {
+            return Consent.optionsRequired(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void showPrivacyOptions() {
+            runOnUiThread(() -> Consent.showOptions(MainActivity.this, () -> { if (ads != null) ads.applyPrivacy(); }));
+        }
+
+        /** Debug builds only: opens a network's own test screen ("max", "levelplay" or "admob"). */
+        @JavascriptInterface
+        public void adTestTool(String network) {
+            if (BuildConfig.DEBUG) runOnUiThread(() -> { if (ads != null) ads.testTool(network); });
+        }
+
+        // ---------- purchases (v3.18) ----------
+
+        /** True when this build can sell through Play and Remote Config has purchases on. */
+        @JavascriptInterface
+        public boolean iapAvailable() {
+            return Billing.available();
+        }
+
+        /** The seven Play products with Play's own prices, as JSON; empty until Play answers (then slipkins.productsReady). */
+        @JavascriptInterface
+        public String products() {
+            return billing == null ? "[]" : billing.productsJson();
+        }
+
+        /** Opens Play's checkout; the answer comes back as slipkins.purchaseDone(productId, status, token). */
+        @JavascriptInterface
+        public void buy(String productId) {
+            runOnUiThread(() -> { if (billing != null) billing.buy(productId); });
+        }
+
+        /** The game saved the items for a purchase, so it is never granted twice. */
+        @JavascriptInterface
+        public void grantDone(String token) {
+            if (billing != null && token != null && !token.isEmpty()) billing.grantDone(token);
+        }
+
+        /** Asks Play what the player owns; the answer comes back as slipkins.owned([...]). */
+        @JavascriptInterface
+        public void restore() {
+            runOnUiThread(() -> { if (billing != null) billing.checkOwned(true); });
+        }
+
+        /** The game page has started: purchases waiting to be granted are handed over now. */
+        @JavascriptInterface
+        public void pageReady() {
+            runOnUiThread(() -> { if (billing != null) billing.gameReady(); });
         }
 
         /** Debug builds only: post the reminder now, for testing. */
@@ -309,10 +435,13 @@ public class MainActivity extends Activity {
         super.onResume();
         web.onResume();
         web.resumeTimers();
+        if (ads != null) ads.onResume();
+        if (updates != null) updates.onResume();
     }
 
     @Override
     protected void onPause() {
+        if (ads != null) ads.onPause();
         web.onPause();
         web.pauseTimers();
         super.onPause();
@@ -320,6 +449,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (ads != null) { ads.destroy(); ads = null; }
+        if (billing != null) { billing.destroy(); billing = null; }
+        if (updates != null) { updates.destroy(); updates = null; }
         if (web != null) {
             root.removeView(web);
             web.destroy();

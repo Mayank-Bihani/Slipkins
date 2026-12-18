@@ -6,8 +6,6 @@ import android.app.NotificationManager;
 import android.util.Log;
 
 import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig;
-import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings;
 
 /**
  * Starts the app-wide services: notification channels, Remote Config and the push token.
@@ -38,17 +36,9 @@ public class SlipkinsApp extends Application {
         nm.createNotificationChannel(news);
     }
 
-    /** Ready for tuning values from the Firebase console later; the game does not read any yet. */
+    /** Ads and purchase settings (v3.18): last fetch switched on now, a fresh fetch saved for next launch. */
     private void startRemoteConfig() {
-        try {
-            FirebaseRemoteConfig rc = FirebaseRemoteConfig.getInstance();
-            rc.setConfigSettingsAsync(new FirebaseRemoteConfigSettings.Builder()
-                    .setMinimumFetchIntervalInSeconds(BuildConfig.DEBUG ? 60 : 3600).build());
-            rc.fetchAndActivate().addOnCompleteListener(t ->
-                    Log.d(TAG, "remote config " + (t.isSuccessful() ? "fetched, " + rc.getAll().size() + " values" : "not fetched: " + t.getException())));
-        } catch (Exception e) {
-            Log.w(TAG, "remote config not started", e);
-        }
+        Rc.start();
     }
 
     /** The push token is what the Firebase console needs to send a test message to this phone. */

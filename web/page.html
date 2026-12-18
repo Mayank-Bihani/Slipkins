@@ -87,7 +87,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #nav button.on::after{content:'';position:absolute;bottom:2px;width:22px;height:4px;border-radius:9px;background:var(--accent)}
 #banner{position:absolute;left:0;right:0;bottom:calc(var(--navh) + env(safe-area-inset-bottom,0px));height:52px;display:flex;align-items:center;justify-content:center;gap:10px;background:repeating-linear-gradient(135deg,light-dark(#f2f2f2,#22313f) 0 10px,light-dark(#e9e9e9,#1c2a37) 10px 20px);border-top:1px dashed var(--ink2);font-size:13px;color:var(--ink2);z-index:4}
 #banner b{color:var(--ink)}
-html.store .nostore{display:none}html.nativeads #banner{background:none;border-top:0}html.nativeads #banner>*{visibility:hidden}
+html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:none}html.nativeads #banner{background:none;border-top:0}html.nativeads #banner>*{visibility:hidden}
 /* map */
 .chest{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:var(--card);box-shadow:0 4px 0 var(--shadow);margin:0 0 16px}
 .chest .cw{flex:1;line-height:1.2}.chest .cw b{font:600 17px Fredoka,sans-serif;display:block}.chest .cw span{font-size:13.5px;color:var(--ink2)}
@@ -306,6 +306,7 @@ html.store .nostore{display:none}html.nativeads #banner{background:none;border-t
     <div class="trow"><button class="pill big" id="play">Play</button></div>
     <div class="trow" style="margin-top:2px"><button class="pill alt sm" id="tDaily">Daily</button><button class="pill alt sm" id="tShop">Shop</button><button class="pill alt sm" id="tCloset">Closet</button></div>
     <p class="ver" id="tVer"></p>
+    <div class="trow" style="margin-top:2px"><button class="pill alt sm" id="tPriv" hidden>Privacy choices</button></div>
   </div>
 </section>
 
@@ -385,7 +386,7 @@ const COL = [
 ];
 const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const VERSION = 'v3.17'; // keep in step with the Slipkins changelog doc
+const VERSION = 'v3.18'; // keep in step with the Slipkins changelog doc
 
 /* ---------- worlds, hats, trails ---------- */
 const WORLDS = [
@@ -444,7 +445,8 @@ const ECON = {
   worldKey: [0, 450, 900, 1300, 1700, 2100, 2500, 2900, 3300, 3700, 4100, 4500], // open a world early
   hardClear: 15,                                    // extra coins for a first clear of a hard level
   winRun: 3, winRunCoins: 30, winRunHints: 1,       // win streak: clear 3 new levels in a row without a restart
-  rvCoins: 40, rvCoinsCap: 5, rvHintCap: 3          // rewarded ad payouts and daily caps
+  rvCoins: 40, rvCoinsCap: 5, rvHintCap: 3,         // rewarded ad payouts and daily caps
+  rvDoubleMin: 10, rvGiftDouble: true                 // smallest win to offer a doubling ad; daily gift doubling on or off
 };
 // Mock in-app products. Prices are display only: nothing is charged anywhere.
 const IAP = [
@@ -458,8 +460,8 @@ const IAP = [
 ];
 // Interstitial pacing. "fast" is a demo switch so the rules can be seen quickly.
 const PACE = {
-  normal: { minCleared: 8, gapLevels: 3, gapSec: 180, afterRvSec: 90, perDay: 8, frustration: 3 },
-  fast: { minCleared: 1, gapLevels: 1, gapSec: 20, afterRvSec: 10, perDay: 30, frustration: 3 }
+  normal: { minCleared: 8, gapLevels: 3, gapSec: 180, afterRvSec: 90, perDay: 8, frustration: 3, bannerMin: 8, quietHours: 24 },
+  fast: { minCleared: 1, gapLevels: 1, gapSec: 20, afterRvSec: 10, perDay: 30, frustration: 3, bannerMin: 1, quietHours: 0 }
 };
 const QUESTS = [
   { id: 'clear3', text: 'Clear 3 levels', goal: 3, ev: 'clear', r: 30 },
@@ -489,7 +491,39 @@ if (NATIVE && NATIVE.banner) document.documentElement.classList.add('nativeads')
 // and no demo tools. Ads come back by themselves once the app has a real ad manager (NATIVE.showAd).
 const STORE = (() => { try { return !!(NATIVE && typeof NATIVE.storeBuild === 'function' && NATIVE.storeBuild()); } catch (e) { return false; } })();
 const ADS = !STORE || !!(NATIVE && NATIVE.showAd);
-if (STORE) { document.documentElement.classList.add('store'); for (let i = HATS.length - 1; i >= 0; i--) if (HATS[i].iap) HATS.splice(i, 1); }
+// Real ads and Play purchases (v3.18). In the app, Remote Config decides which ad formats are on and the pacing;
+// in a browser everything stays as the demo it always was (all formats on, mock purchases).
+const NATIVE_ADS = !!(NATIVE && NATIVE.showAd);
+const AD_ON = { rewarded: true, interstitial: !NATIVE_ADS, banner: !NATIVE_ADS, iap: true, starterOffer: true };
+function applyAdConfig(c) {
+  if (typeof c === 'string') try { c = JSON.parse(c); } catch (e) { return; }
+  if (!c || typeof c !== 'object') return;
+  const n = (k, d) => (typeof c[k] === 'number' && isFinite(c[k]) && c[k] >= 0) ? c[k] : d, P = PACE.normal;
+  ['rewarded', 'interstitial', 'banner', 'iap', 'starterOffer'].forEach(k => { if (typeof c[k] === 'boolean') AD_ON[k] = c[k]; });
+  P.minCleared = n('interMinCleared', P.minCleared); P.gapLevels = n('interGapLevels', P.gapLevels); P.gapSec = n('interGapSec', P.gapSec);
+  P.afterRvSec = n('interAfterRvSec', P.afterRvSec); P.perDay = n('interDailyCap', P.perDay); P.frustration = n('interSkipAfterFails', P.frustration) || 999;
+  P.bannerMin = n('bannerMinCleared', P.bannerMin); P.quietHours = n('interQuietAfterPurchaseHours', P.quietHours);
+  ECON.rvCoins = n('rvCoins', ECON.rvCoins); ECON.rvCoinsCap = n('rvCoinsCap', ECON.rvCoinsCap); ECON.rvHintCap = n('rvHintCap', ECON.rvHintCap);
+  ECON.rvDoubleMin = n('rvDoubleWinMinCoins', ECON.rvDoubleMin); if (typeof c.rvGiftDouble === 'boolean') ECON.rvGiftDouble = c.rvGiftDouble;
+}
+try { if (NATIVE && NATIVE.adConfig) applyAdConfig(JSON.parse(NATIVE.adConfig())); } catch (e) {}
+// Play Billing is there when the app can sell (iapAvailable) and Remote Config has purchases on.
+const IAP_NATIVE = (() => { try { return !!(NATIVE && NATIVE.buy && (!NATIVE.iapAvailable || NATIVE.iapAvailable())); } catch (e) { return false; } })();
+const PLAY_ID = { starter: 'starter_pack', noads: 'remove_ads', c1: 'coins_500', c2: 'coins_1200', c3: 'coins_3200', c4: 'coins_7500', h10: 'hints_10' };
+const GAME_ID = {}; for (const k in PLAY_ID) GAME_ID[PLAY_ID[k]] = k;
+let PRODUCTS = {}; // Play id -> { price, micros, currency }: Play's own local prices, once Play answers
+function loadProducts(list) { const m = {}; (Array.isArray(list) ? list : []).forEach(p => { if (p && GAME_ID[p.id]) m[p.id] = p; }); PRODUCTS = m; }
+try { if (IAP_NATIVE && NATIVE.products) loadProducts(JSON.parse(NATIVE.products())); } catch (e) {}
+const realShop = () => IAP_NATIVE && AD_ON.iap && Object.keys(PRODUCTS).length > 0;
+const rvOn = () => ADS && AD_ON.rewarded;
+// Rewarded buttons show only while an ad is loaded, so a tap never ends in "no ad ready".
+let rvReady = !(NATIVE && NATIVE.adReady);
+function paintRv() { document.documentElement.classList.toggle('norv', !rvReady || !rvOn()); }
+function checkRv() { try { if (NATIVE && NATIVE.adReady) rvReady = !!NATIVE.adReady('rewarded'); } catch (e) {} paintRv(); }
+checkRv();
+const offerSeen = place => { if (rvOn() && rvReady) track('ad_offer_seen', { ad_format: 'rewarded', placement: place }); };
+if (STORE && !(IAP_NATIVE && AD_ON.iap)) { document.documentElement.classList.add('store'); for (let i = HATS.length - 1; i >= 0; i--) if (HATS[i].iap) HATS.splice(i, 1); }
+else if (STORE) document.documentElement.classList.add('store');
 function track(name, p) { if (!NATIVE) return; try { NATIVE.logEvent(name, JSON.stringify(p || {})); } catch (e) {} }
 const lvP = (L, i) => L.daily ? { level_id: 'daily_' + L.day, daily: 1 } : { level_id: L.id, world: L.w + 1, level: i - W0[L.w] + 1, hard: L.hard ? 1 : 0 };
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 36) || 'none';
@@ -606,6 +640,7 @@ const firstOpen = () => { for (let i = 0; i < LEVELS.length; i++) if (unlocked(i
 const hatOwned = id => !id || HATS.some(h => h.id === id && (h.need != null ? total() >= h.need : save.hats.includes(id)));
 const trailOwned = id => !id || save.trails.includes(id);
 const noAds = () => !ADS || !!save.iap.noads;
+const playPrice = p => { const r = PRODUCTS[PLAY_ID[p.id]]; return r && r.price ? r.price : price(p); };
 const cur = () => save.cur || (/Kolkata|Calcutta/.test((Intl.DateTimeFormat().resolvedOptions().timeZone || '')) ? 'INR' : 'USD');
 const price = p => cur() === 'INR' ? '₹' + p.inr : '$' + p.usd.toFixed(2);
 
@@ -745,7 +780,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-shop
 function paintDots() {
   rollDay();
   $('#navDailyDot').hidden = !(loginReady() || questsReady() || !glideDone());
-  $('#navShopDot').hidden = STORE || !(save.day.rvc < ECON.rvCoinsCap && !save.iap.starter && solvedCount() >= 6 && !save.offerSeen);
+  $('#navShopDot').hidden = (STORE && !realShop()) || !(save.day.rvc < ECON.rvCoinsCap && !save.iap.starter && solvedCount() >= 6 && !save.offerSeen);
 }
 
 /* ---------- screens ---------- */
@@ -774,10 +809,10 @@ function show(id) {
   paintCoins(); paintDots(); paintFeat(); syncHist();
   if (id === 'map') { buildMap(); maybeOffer(); }
   if (id === 'daily') buildDaily();
-  if (id === 'shop') buildShop();
+  if (id === 'shop') { buildShop(); track('shop_view', { real: realShop() ? 1 : 0, products: Object.keys(PRODUCTS).length }); }
   if (id === 'closet') buildCloset();
   if (id === 'game') sizeCanvas();
-  if (id === 'title') { sceneDirty = true; $('#tStars').innerHTML = `${STAR(true)} ${total()} / ${MAXST}`; $('#tCoins').innerHTML = `${COIN}<span>${fmt(save.coins)}</span>`; }
+  if (id === 'title') { $('#tPriv').hidden = !privacyChoices(); sceneDirty = true; $('#tStars').innerHTML = `${STAR(true)} ${total()} / ${MAXST}`; $('#tCoins').innerHTML = `${COIN}<span>${fmt(save.coins)}</span>`; }
 }
 document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => { audio(); SFX.tap(); show(b.dataset.go); }));
 $('#play').addEventListener('click', () => { audio(); SFX.tap(); const f = firstOpen(); show('map'); if (f >= 0 && solvedCount() === 0) startLevel(f); });
@@ -921,8 +956,9 @@ function giftPanel() {
   if (!loginReady()) return;
   const li = loginIndex(), v = ECON.login[li];
   softPanel(`<div class="gpop">${GIFT}</div><h2>Free daily coins</h2><p class="gamt">${camt(v, '+')}${li === 6 ? ` and ${BULB} 2 hints` : ''}</p>
-    <div class="trow"><button class="pill gold" id="gTake">Take ${camt(v, '+')}</button>${ADS ? `<button class="pill ad" id="gDouble">${ADI} Double to ${camt(v * 2, '+')}</button>` : ''}</div>
-    ${ADS && !STORE ? '<p class="note" style="text-align:center">Doubling plays a short demo ad.</p>' : ''}`);
+    <div class="trow"><button class="pill gold" id="gTake">Take ${camt(v, '+')}</button>${rvOn() && ECON.rvGiftDouble ? `<button class="pill ad" id="gDouble">${ADI} Double to ${camt(v * 2, '+')}</button>` : ''}</div>
+    ${rvOn() && ECON.rvGiftDouble && !NATIVE_ADS ? '<p class="note rvnote" style="text-align:center">Doubling plays a short demo ad.</p>' : ''}`);
+  if (ECON.rvGiftDouble) offerSeen('daily_gift');
   $('#gTake').addEventListener('click', () => { closePanel(); claimGift(1); });
   const gd = $('#gDouble'); if (gd) gd.addEventListener('click', () => { closePanel(); showAd('rv', 'Double your daily gift', ok => { if (ok) claimGift(2); }); });
 }
@@ -995,13 +1031,14 @@ const dailyLevel = () => genDaily(today());
 
 /* ---------- shop ---------- */
 function buildShop() {
+  if (realShop()) return buildRealShop();
   if (STORE) return buildStoreShop();
   const c = cur(), st = save.st;
   const starter = IAP.find(p => p.id === 'starter'), noads = IAP.find(p => p.id === 'noads');
   const packs = IAP.filter(p => p.id[0] === 'c').map((p, k) => `<div class="pack">${p.ribbon ? `<span class="ribbon">${p.ribbon}</span>` : ''}<div class="stack">${Array(k + 1).fill(0).map((_, j) => `<span style="margin-left:${j ? -12 : 0}px;transform:translateY(${-j * 3}px)">${COIN.replace('class="coin"', 'class="coin" style="width:34px;height:34px"')}</span>`).join('')}</div><div class="amt">${fmt(p.coins)}</div><button class="pill dark sm" data-buy="${p.id}">${price(p)}</button></div>`).join('');
   const rvLeft = ECON.rvCoinsCap - save.day.rvc;
   $('#shopBody').innerHTML = `
-    <div class="demo-box">${INFO}<div><b>Demo shop.</b> Nothing here charges money or calls a real store or ad network. Buttons show what a player would see, then grant the items so you can test the economy. In the store builds these open Google Play Billing or Apple StoreKit, and ads come from a real mediation SDK.</div></div>
+    <div class="demo-box">${INFO}<div><b>Demo shop.</b> ${NATIVE_ADS ? 'Purchases here charge nothing and never call Google Play, because Play has no products for this build yet. Ads are real test ads from the ad networks.' : 'Nothing here charges money or calls a real store or ad network. Buttons show what a player would see, then grant the items so you can test the economy. In the store builds these open Google Play Billing or Apple StoreKit, and ads come from a real mediation SDK.'}</div></div>
     <div class="row" style="margin:0 2px 10px"><span class="grow note" style="margin:0">Prices shown in</span><div class="seg" role="group" aria-label="Currency"><button data-cur="INR" class="${c === 'INR' ? 'on' : ''}">₹ India</button><button data-cur="USD" class="${c === 'USD' ? 'on' : ''}">$ US</button></div></div>
     ${save.iap.starter ? '' : `<div class="card offer"><span class="tag">ONE TIME</span><div class="row"><canvas data-hat="cap" style="width:70px;height:70px"></canvas><div class="grow"><b>${starter.name}</b><span>${starter.blurb}</span></div></div><button class="pill" data-buy="starter" style="width:100%;margin-top:10px">${price(starter)}</button></div>`}
     <div class="card"><div class="row"><svg viewBox="0 0 24 24" class="i" style="width:40px;height:40px;stroke:var(--accent)"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 4l16 16"/></svg><div class="grow"><b>${noads.name}</b><span>${noads.blurb}</span></div></div>${save.iap.noads ? '<p class="note">Owned. Banner and between-level ads are off.</p>' : `<button class="pill dark" data-buy="noads" style="width:100%;margin-top:10px">${price(noads)}</button>`}</div>
@@ -1022,7 +1059,9 @@ function buildShop() {
         <div><span>Mock spend ₹</span><b>${fmt(st.mockSpendINR)}</b></div><div><span>Mock spend $</span><b>${st.mockSpendUSD.toFixed(2)}</b></div>
       </div>
       <div class="trow"><button class="pill alt sm" id="tCoin">+1,000 coins</button><button class="pill alt sm" id="tDay">Skip to tomorrow</button><button class="pill alt sm" id="tReset">Reset progress</button></div>
+      ${adToolsHtml()}
     </div>`;
+  wireAdTools();
   paintHats($('#shopBody'));
   $('#shopBody').querySelectorAll('[data-cur]').forEach(b => b.addEventListener('click', () => { save.cur = b.dataset.cur; persist(); SFX.tap(); buildShop(); }));
   $('#shopBody').querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => { SFX.tap(); mockBuy(b.dataset.buy); }));
@@ -1039,6 +1078,93 @@ function buildShop() {
     $('#rYes').addEventListener('click', () => { const m = save.mute; save = fresh(); save.mute = m; persist(); dayOffset = 0; closePanel(); paintCoins(true); show('title'); });
   });
 }
+/* ---------- Play purchases (v3.18) ----------
+   The app opens Google Play's checkout (NATIVE.buy). Items are added only when Play confirms the payment,
+   through slipkins.purchaseDone(playId, 'granted', token); each token is granted once, then the app is told
+   (NATIVE.grantDone) so it stops handing it over. Prices are Play's own, in the player's currency. */
+function adToolsHtml() {
+  if (STORE || !(NATIVE && NATIVE.adTestTool)) return '';
+  return `<p class="note" style="margin:10px 0 4px">Ad test screens (debug app only)</p><div class="trow"><button class="pill alt sm" data-adtool="max">MAX</button><button class="pill alt sm" data-adtool="levelplay">LevelPlay</button><button class="pill alt sm" data-adtool="admob">AdMob</button></div>`;
+}
+function wireAdTools() { $('#shopBody').querySelectorAll('[data-adtool]').forEach(b => b.addEventListener('click', () => { SFX.tap(); try { NATIVE.adTestTool(b.dataset.adtool); } catch (e) {} })); }
+function buildRealShop() {
+  const starter = IAP.find(p => p.id === 'starter'), noads = IAP.find(p => p.id === 'noads'), h10 = IAP.find(p => p.id === 'h10');
+  const has = p => !!PRODUCTS[PLAY_ID[p.id]];
+  const packs = IAP.filter(p => p.id[0] === 'c' && has(p)).map((p, k) => `<div class="pack">${p.ribbon ? `<span class="ribbon">${p.ribbon}</span>` : ''}<div class="stack">${Array(k + 1).fill(0).map((_, j) => `<span style="margin-left:${j ? -12 : 0}px;transform:translateY(${-j * 3}px)">${COIN.replace('class="coin"', 'class="coin" style="width:34px;height:34px"')}</span>`).join('')}</div><div class="amt">${fmt(p.coins)}</div><button class="pill dark sm" data-buy="${p.id}">${playPrice(p)}</button></div>`).join('');
+  const rvLeft = ECON.rvCoinsCap - save.day.rvc, forced = AD_ON.interstitial || AD_ON.banner;
+  $('#shopBody').innerHTML = `
+    ${save.iap.pend ? `<div class="demo-box">${INFO}<div><b>Payment pending.</b> Your items arrive as soon as Google Play confirms the payment.</div></div>` : ''}
+    ${save.iap.starter || !has(starter) ? '' : `<div class="card offer"><span class="tag">ONE TIME</span><div class="row"><canvas data-hat="cap" style="width:70px;height:70px"></canvas><div class="grow"><b>${starter.name}</b><span>${starter.blurb}</span></div></div><button class="pill" data-buy="starter" style="width:100%;margin-top:10px">${playPrice(starter)}</button></div>`}
+    ${(forced || save.iap.noads) && has(noads) ? `<div class="card"><div class="row"><svg viewBox="0 0 24 24" class="i" style="width:40px;height:40px;stroke:var(--accent)"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 4l16 16"/></svg><div class="grow"><b>${noads.name}</b><span>${noads.blurb}</span></div></div>${save.iap.noads ? '<p class="note">Owned. Banner and between-level ads are off.</p>' : `<button class="pill dark" data-buy="noads" style="width:100%;margin-top:10px">${playPrice(noads)}</button>`}</div>` : ''}
+    <div class="sec">Coins</div>
+    ${rvOn() ? `<div class="card rvnote"><div class="row"><span style="width:40px;height:40px;display:grid;place-items:center">${COIN.replace('class="coin"', 'class="coin" style="width:36px;height:36px"')}</span><div class="grow"><b>Free coins</b><span>Watch a short ad for ${ECON.rvCoins} coins. ${rvLeft} of ${ECON.rvCoinsCap} left today.</span></div><button class="pill ad sm" id="rvCoins" ${rvLeft > 0 ? '' : 'disabled'}>${ADI} Watch</button></div></div>` : ''}
+    ${packs ? `<div class="packs">${packs}</div>` : ''}
+    <div class="sec">Hints<span>You have ${save.hints}</span></div>
+    <div class="card"><div class="row"><span style="color:#ff9d1c">${BULB.replace('class="i"', 'class="i" style="width:36px;height:36px"')}</span><div class="grow"><b>3 hints</b><span>Each hint shows the best next swipe.</span></div><button class="pill gold sm" id="buyH3">${camt(150)}</button></div>
+    ${has(h10) ? `<div class="row" style="margin-top:12px"><span style="color:#ff9d1c">${BULB.replace('class="i"', 'class="i" style="width:36px;height:36px"')}</span><div class="grow"><b>10 hints</b><span>For the trickiest lakes.</span></div><button class="pill dark sm" data-buy="h10">${playPrice(h10)}</button></div>` : ''}</div>
+    <div class="trow" style="margin-top:12px"><button class="pill alt sm" id="restore">Restore purchases</button></div>
+    <p class="note">Prices come from Google Play in your currency. Hats and trails are in the Closet.</p>
+    ${STORE ? '' : `<div class="sec">Test tools<span>Debug app only</span></div><div class="card">${adToolsHtml()}</div>`}`;
+  paintHats($('#shopBody'));
+  $('#shopBody').querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => { SFX.tap(); realBuy(b.dataset.buy); }));
+  const rc = $('#rvCoins'); if (rc) { offerSeen('shop_coins'); rc.addEventListener('click', () => {
+    if (save.day.rvc >= ECON.rvCoinsCap) return;
+    showAd('rv', `${ECON.rvCoins} free coins`, ok => { if (!ok) return; save.day.rvc++; persist(); addCoins(ECON.rvCoins, 'ad_free_coins'); toast(`${camt(ECON.rvCoins, '+')} free coins`); if (screen === 'shop') buildShop(); });
+  }); }
+  $('#buyH3').addEventListener('click', () => { if (!spend(150, 'hint_pack')) return noCoins(150); save.hints += 3; persist(); SFX.dye(); paintCoins(); toast(`${BULB} +3 hints`); buildShop(); });
+  $('#restore').addEventListener('click', () => { SFX.tap(); restoreAsked = true; try { NATIVE.restore(); } catch (e) { restoreAsked = false; } });
+  wireAdTools();
+}
+let buying = '', buyTimer = 0, restoreAsked = false;
+function realBuy(id) {
+  const p = IAP.find(x => x.id === id), pid = PLAY_ID[id];
+  if (!p || !pid || !PRODUCTS[pid] || buying || (p.once && save.iap[p.id])) return;
+  buying = pid; clearTimeout(buyTimer); buyTimer = setTimeout(() => { buying = ''; }, 30000);
+  try { NATIVE.buy(pid); } catch (e) { buying = ''; toast('Google Play is not reachable right now. Try again in a moment.'); }
+}
+function purchaseDone(pid, status, token) {
+  if (buying === pid) { buying = ''; clearTimeout(buyTimer); }
+  const id = GAME_ID[pid], p = IAP.find(x => x.id === id);
+  const done = () => { if (token && NATIVE && NATIVE.grantDone) try { NATIVE.grantDone(token); } catch (e) {} };
+  if (status === 'granted') {
+    if (!p) return done();
+    if (!Array.isArray(save.iap.tokens)) save.iap.tokens = [];
+    if (token && save.iap.tokens.includes(token)) return done(); // already granted, the app just asked again
+    if (p.coins) { save.coins += p.coins; save.st.earned += p.coins; coinEv(p.coins, 'purchase_' + p.id); }
+    if (p.hints) save.hints += p.hints;
+    if (p.hat && !save.hats.includes(p.hat)) save.hats.push(p.hat);
+    if (p.once || p.noads) save.iap[p.id] = true;
+    if (token) { save.iap.tokens.push(token); if (save.iap.tokens.length > 60) save.iap.tokens.splice(0, save.iap.tokens.length - 60); }
+    save.iap.lastBuy = Date.now(); delete save.iap.pend; save.st.buys++;
+    persist(); done();
+    if (p.noads && NATIVE && NATIVE.setNoAds) try { NATIVE.setNoAds(true); } catch (e) {}
+    SFX.win(); paintCoins(true); toast(`${CHECK} ${p.name}: thank you!`);
+    if (screen === 'shop') buildShop(); else if (screen === 'map') show('map');
+  } else if (status === 'pending') {
+    save.iap.pend = 1; persist();
+    toast('Payment pending. Your items arrive as soon as Google Play confirms it.', 4000);
+    if (screen === 'shop') buildShop();
+  } else if (status === 'failed') {
+    toast('The purchase did not go through. Please try again in a moment.');
+  } else if (status === 'owned') {
+    restoreAsked = true; try { NATIVE.restore(); } catch (e) { restoreAsked = false; }
+  }
+}
+// What Play says the player owns (starter pack, Remove ads). Sent at every launch, and after "Restore purchases".
+function owned(list) {
+  const asked = restoreAsked; restoreAsked = false;
+  if (!Array.isArray(list)) { if (asked) toast('Could not reach Google Play. Check the connection and try again.'); return; }
+  let n = 0;
+  list.forEach(pid => {
+    const id = GAME_ID[pid];
+    if (id === 'starter') { if (!save.iap.starter) { save.iap.starter = true; n++; } if (!save.hats.includes('cap')) save.hats.push('cap'); }
+    if (id === 'noads') { if (!save.iap.noads) { save.iap.noads = true; n++; } if (NATIVE && NATIVE.setNoAds) try { NATIVE.setNoAds(true); } catch (e) {} }
+  });
+  persist();
+  if (asked) toast(n ? `${CHECK} Purchases restored` : list.length ? 'Everything you bought is already here' : 'No purchases to restore on this Google account');
+  if (n) { if (screen === 'shop') buildShop(); else if (screen === 'map') show('map'); }
+}
+function privacyChoices() { try { return !!(NATIVE && NATIVE.privacyOptionsRequired && NATIVE.privacyOptionsRequired()); } catch (e) { return false; } }
 function noCoins(n) {
   softPanel(`<h2>Not enough coins</h2><p>You need ${fmt(n - save.coins)} more coins. Clear levels, open daily gifts and quests, or grab some in the shop.</p><div class="trow"><button class="pill" id="ncShop">Go to shop</button><button class="pill alt" data-close>OK</button></div>`);
   $('#ncShop').addEventListener('click', () => { closePanel(); G = null; show('shop'); });
@@ -1047,7 +1173,7 @@ function noCoins(n) {
 function buildStoreShop() {
   const rvLeft = ECON.rvCoinsCap - save.day.rvc;
   $('#shopBody').innerHTML = `
-    ${ADS ? `<div class="card"><div class="row"><span style="width:40px;height:40px;display:grid;place-items:center">${COIN.replace('class="coin"', 'class="coin" style="width:36px;height:36px"')}</span><div class="grow"><b>Free coins</b><span>Watch a short ad for ${ECON.rvCoins} coins. ${rvLeft} of ${ECON.rvCoinsCap} left today.</span></div><button class="pill ad sm" id="rvCoins" ${rvLeft > 0 ? '' : 'disabled'}>${ADI} Watch</button></div></div>` : ''}
+    ${rvOn() ? `<div class="card rvnote"><div class="row"><span style="width:40px;height:40px;display:grid;place-items:center">${COIN.replace('class="coin"', 'class="coin" style="width:36px;height:36px"')}</span><div class="grow"><b>Free coins</b><span>Watch a short ad for ${ECON.rvCoins} coins. ${rvLeft} of ${ECON.rvCoinsCap} left today.</span></div><button class="pill ad sm" id="rvCoins" ${rvLeft > 0 ? '' : 'disabled'}>${ADI} Watch</button></div></div>` : ''}
     <div class="sec">Hints<span>You have ${save.hints}</span></div>
     <div class="card"><div class="row"><span style="color:#ff9d1c">${BULB.replace('class="i"', 'class="i" style="width:36px;height:36px"')}</span><div class="grow"><b>3 hints</b><span>Each hint shows the best next swipe.</span></div><button class="pill gold sm" id="buyH3">${camt(150)}</button></div></div>
     <p class="note">Hats and trails are in the Closet. Coins come from clearing levels, new stars, quests and the daily gift.</p>`;
@@ -1077,14 +1203,16 @@ function mockBuy(id) {
   });
 }
 function maybeOffer() {
-  if (STORE || save.offerSeen || save.iap.starter || solvedCount() < 6 || !$('#ov').hidden) return;
+  const real = realShop() && AD_ON.starterOffer && !!PRODUCTS.starter_pack;
+  if ((STORE && !real) || (realShop() && !real) || save.offerSeen || save.iap.starter || solvedCount() < 6 || !$('#ov').hidden) return;
   const p = IAP.find(x => x.id === 'starter');
   setTimeout(() => {
     if (screen !== 'map' || !$('#ov').hidden || save.offerSeen) return;
     save.offerSeen = true; persist();
-    softPanel(`<span class="demo-tag">Demo offer</span><h2 style="margin-top:8px">Starter pack</h2><canvas data-hat="cap" style="width:110px;height:110px;margin:8px auto 0;display:block"></canvas><p>${p.blurb}</p><div class="trow"><button class="pill" id="ofBuy">${price(p)}</button><button class="pill alt" data-close>No thanks</button></div><p class="pnote">Shown once, after your 6th level. It stays in the shop.</p>`);
+    softPanel(`${real ? '' : '<span class="demo-tag">Demo offer</span>'}<h2 style="margin-top:8px">Starter pack</h2><canvas data-hat="cap" style="width:110px;height:110px;margin:8px auto 0;display:block"></canvas><p>${p.blurb}</p><div class="trow"><button class="pill" id="ofBuy">${real ? playPrice(p) : price(p)}</button><button class="pill alt" data-close>No thanks</button></div><p class="pnote">Shown once, after your 6th level. It stays in the shop.</p>`);
     paintHats($('#panel'));
-    $('#ofBuy').addEventListener('click', () => mockBuy('starter'));
+    track('offer_view', { item: 'starter', real: real ? 1 : 0 });
+    $('#ofBuy').addEventListener('click', () => { if (real) { closePanel(); realBuy('starter'); } else mockBuy('starter'); });
   }, 450);
 }
 
@@ -1174,13 +1302,14 @@ function showAd(kind, label, done) {
     done && done(rv ? fin : true);
   });
 }
-function bannerOk() { return !noAds() && LEVELS.filter((L, i) => doneLv(i)).length >= PACE[save.fast ? 'fast' : 'normal'].minCleared; }
+function bannerOk() { return AD_ON.banner && !noAds() && LEVELS.filter((L, i) => doneLv(i)).length >= PACE[save.fast ? 'fast' : 'normal'].bannerMin; }
 // Interstitial rules: natural break only, never early in a player's life, gaps by levels and time,
 // a quiet period after a rewarded ad, a daily cap, none for no-ads owners, none when the player is struggling.
 function interOk() {
   const R = PACE[save.fast ? 'fast' : 'normal'], a = save.ads, t = Date.now();
   rollDay();
-  if (noAds()) return false;
+  if (!AD_ON.interstitial || noAds()) return false;
+  if (save.iap.lastBuy && t - save.iap.lastBuy < R.quietHours * 3600000) return false; // no forced ads for a day after any purchase
   if (LEVELS.filter((L, i) => doneLv(i)).length < R.minCleared) return false;
   if (a.since < R.gapLevels) return false;
   if (t - a.lastInter < R.gapSec * 1000) return false;
@@ -1427,10 +1556,11 @@ function askHint() {
     setTip('No Slipkin can reach home from here. Undo first, then ask again.', 'warn'); $('#undo').classList.add('pulse'); return;
   }
   if (save.hints > 0) { save.hints--; return giveHint(h); }
-  const can = save.coins >= ECON.hint, rvOk = ADS && save.day.rvh < ECON.rvHintCap;
+  const can = save.coins >= ECON.hint, rvOk = rvOn() && save.day.rvh < ECON.rvHintCap;
   softPanel(`<div style="color:#ff9d1c">${BULB.replace('class="i"', 'class="i" style="width:52px;height:52px"')}</div><h2>Need a hint?</h2><p>A hint shows the best next swipe from where you are now.</p>
     <div class="trow">${rvOk ? `<button class="pill ad" id="hAd">${ADI} Watch an ad <small>free</small></button>` : ''}<button class="pill gold" id="hCoin" ${can ? '' : 'disabled'}>Use ${camt(ECON.hint)}</button><button class="pill alt" id="hShop">Get more hints</button><button class="pill alt" data-close>Keep trying</button></div>
-    ${rvOk ? `<p class="pnote">${ECON.rvHintCap - save.day.rvh} free hint ads left today.</p>` : ''}`);
+    ${rvOk ? `<p class="pnote rvnote">${ECON.rvHintCap - save.day.rvh} free hint ads left today.</p>` : ''}`);
+  if (rvOk) offerSeen('hint');
   const ha = $('#hAd'); if (ha) ha.addEventListener('click', () => { closePanel(); showAd('rv', 'a free hint', ok => { if (!ok || !G) return; save.day.rvh++; persist(); const hh = bestHint(); if (hh) giveHint(hh); }); });
   $('#hCoin').addEventListener('click', () => { if (!spend(ECON.hint, 'hint')) return; closePanel(); giveHint(h); });
   $('#hShop').addEventListener('click', () => { closePanel(); G = null; show('shop'); });
@@ -1453,7 +1583,8 @@ $('#gMenu').addEventListener('click', () => {
     <button class="pill alt" id="mHow">How to play</button>
     ${canSkip ? `<button class="pill alt" id="mSkip">Skip level · ${camt(ECON.skip)}</button>` : ''}
     <button class="pill alt" id="mMap">${G.L.daily ? 'Back to Daily' : 'Back to worlds'}</button>
-    <button class="pill alt" id="mHome">Home</button></div>
+    <button class="pill alt" id="mHome">Home</button>
+    ${privacyChoices() ? '<button class="pill alt" id="mPriv">Privacy choices</button>' : ''}</div>
     ${canSkip ? '<p class="pnote">Skipping opens the next level. You can come back for the stars any time.</p>' : ''}<p class="ver">Slipkins Worlds 2 · ${VERSION}</p>`);
   const mv = $('#mVib'); if (mv) mv.addEventListener('click', () => { save.vib = save.vib === false; persist(); mv.textContent = save.vib ? 'Vibration: on' : 'Vibration: off'; buzz(20); });
   $('#mSnd').addEventListener('click', () => { save.mute = !save.mute; persist(); paintSnd(); $('#mSnd').textContent = save.mute ? 'Sound: off' : 'Sound: on'; if (!save.mute) SFX.tap(); });
@@ -1467,6 +1598,7 @@ $('#gMenu').addEventListener('click', () => {
   });
   $('#mMap').addEventListener('click', () => { closePanel(); if (G && G.moves) breakRun(); leaveGame(); });
   $('#mHome').addEventListener('click', () => { closePanel(); if (G && G.moves) breakRun(); G = null; show('title'); });
+  const mp = $('#mPriv'); if (mp) mp.addEventListener('click', () => { closePanel(); try { NATIVE.showPrivacyOptions(); } catch (e) {} });
 });
 function nextGoal(n) {
   const gs = HATS.filter(h => h.need != null).map(h => ({ need: h.need, label: 'the ' + h.name })).concat(WORLDS.slice(1).map((W, w) => ({ need: W.need, label: W.name, w: w + 1 })).filter(g => !save.keys[g.w])).sort((a, b) => a.need - b.need);
@@ -1530,7 +1662,7 @@ function showWin() {
     ${unl}${note}
     ${showC ? `<div class="earn">${lines.map(l => `<div><span>${l[0]}</span><span>+${l[1]}</span></div>`).join('')}<div class="tot"><span class="camt">${COIN}<span id="oCoins">0</span></span><span style="font-size:14px;color:var(--ink2);font-family:Nunito">${L.daily ? 'streak ' + save.glide.streak : 'coins earned'}</span></div>${runPips(wi.run)}</div>` : ''}
     ${!L.daily && !les ? winBars(before, after) : ''}
-    <div class="trow stick">${ADS && coins >= 10 && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
+    <div class="trow stick">${rvOn() && coins >= ECON.rvDoubleMin && showC && !les ? `<button class="pill ad wad" id="oDbl">${ADI} Watch ad, get ${camt(coins * 2)}</button>` : ''}${HOMEF}${next}<button class="pill alt" id="oAgain" data-short="${st < 3 ? 'Retry' : 'Replay'}">${st < 3 ? 'Try for 3 stars' : 'Play again'}</button></div>`);
   $('#panel').querySelectorAll('.stars svg').forEach((s, k) => { s.style.animationDelay = (k * .18 + .15) + 's'; if (k < st) setTimeout(() => SFX.star(k), (k * 180 + 200)); });
   $('#panel').querySelectorAll('.wbar .prog i').forEach((bar, k) => { bar.style.transitionDelay = (.35 + k * .2) + 's'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); });
   const g0 = G; let shown = 0;
@@ -1538,6 +1670,7 @@ function showWin() {
   if (unl) setTimeout(() => { if (G === g0) SFX.unlock(); }, 1100);
   paintHats($('#panel'));
   $('#panel').querySelectorAll('[data-wear]').forEach(b => b.addEventListener('click', () => { save.hat = b.dataset.wear; persist(); SFX.dye(); $('#panel').querySelectorAll('[data-wear]').forEach(x => x.textContent = x === b ? 'Wearing' : 'Wear it'); }));
+  if ($('#oDbl')) offerSeen('double_coins');
   const db = $('#oDbl'); if (db) db.addEventListener('click', () => showAd('rv', 'double coins', ok => { if (!ok) return; addCoins(coins, 'ad_double_coins'); db.disabled = true; db.innerHTML = `${CHECK} Doubled: ${camt(coins, '+')} more`; const o = $('#oCoins'); if (o) o.textContent = coins * 2; }));
   const goNext = f => { SFX.tap(); maybeInter(f); };
   const nb = $('#oNext'); if (nb) { nb.addEventListener('click', () => goNext(() => startLevel(ni))); setTimeout(() => nb.focus({ preventScroll: true }), 50); }
@@ -2286,8 +2419,14 @@ function drawScene(t) {
   flakes = flakes.filter(f => { f.y += f.v * (reduce ? 0 : 1); f.x += Math.sin(t / 900 + f.w) * .3; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); return f.y < H + 5; });
 }
 $('#tVer').textContent = VERSION;
+$('#tPriv').addEventListener('click', () => { SFX.tap(); try { NATIVE.showPrivacyOptions(); } catch (e) {} });
 
-window.slipkins = { store: STORE, ads: ADS, fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, adDone, notifyResult, showAd, home: () => { closePanel(); G = null; show("title"); } };
+window.slipkins = { store: STORE, ads: ADS, fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, adDone, notifyResult, showAd, home: () => { closePanel(); G = null; show("title"); },
+  // v3.18: calls from the app
+  adReadyChanged: (fmt, ready) => { if (fmt === 'rewarded') { rvReady = !!ready; paintRv(); } },
+  setAdConfig: c => { applyAdConfig(c); paintRv(); paintDots(); if (screen === 'shop') buildShop(); },
+  productsReady: list => { loadProducts(list); paintDots(); if (screen === 'shop') buildShop(); },
+  purchaseDone, owned, get AD_ON() { return AD_ON; }, get PRODUCTS() { return PRODUCTS; }, PACE };
 /* ---------- boot ---------- */
 function boot(d) {
   if (d && d.save && d.save.v === 2) { save = loadSave(d.save); persist(); paintSnd(); }
@@ -2297,6 +2436,8 @@ function boot(d) {
   else if (d && HUB.includes(d.screen) && (!TAB_FEAT[d.screen] || feat(TAB_FEAT[d.screen]))) show(d.screen);
   else show('title');
   requestAnimationFrame(frame);
+  if (save.iap.noads && NATIVE && NATIVE.setNoAds) try { NATIVE.setNoAds(true); } catch (e) {}
+  if (NATIVE && NATIVE.pageReady) try { NATIVE.pageReady(); } catch (e) {}
 }
 try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ save, screen, lv: G ? G.i : -1 })); } catch (e) {}
 const H2 = window.claude && window.claude.hot;
