@@ -332,11 +332,29 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (billing != null) billing.checkOwned(true); });
         }
 
-        /** The game page has started: purchases waiting to be granted are handed over now. */
         @JavascriptInterface
         public void setDark(boolean dark) {
             runOnUiThread(() -> applySystemBars(dark));
         }
+
+        /**
+         * The player's theme choice ("light", "dark", or "" for the phone's setting), written to disk at once.
+         * The page also keeps it in its own save, but WebView storage is written to disk lazily, so a choice made
+         * just before the app is closed (for example by an update) could be lost; this copy is the one that wins.
+         */
+        @JavascriptInterface
+        public void saveTheme(String theme) {
+            String t = "light".equals(theme) || "dark".equals(theme) ? theme : "";
+            getSharedPreferences(PREFS_UI, MODE_PRIVATE).edit().putString("theme", t).commit();
+        }
+
+        /** The saved theme choice, or null when the player has never picked one in this app. */
+        @JavascriptInterface
+        public String savedTheme() {
+            return getSharedPreferences(PREFS_UI, MODE_PRIVATE).getString("theme", null);
+        }
+
+        /** The game page has started: purchases waiting to be granted are handed over now. */
 
         @JavascriptInterface
         public void pageReady() {
@@ -384,10 +402,14 @@ public class MainActivity extends Activity {
         root.requestApplyInsets();
     }
 
-    /** Dark icons on the light theme, light icons on the dark theme. */
+    static final String PREFS_UI = "slipkins_ui";
+
+    /** Dark icons on the light theme, light icons on the dark theme; the player's own theme choice wins over the phone's. */
     private void applySystemBars() {
-        applySystemBars((getResources().getConfiguration().uiMode
+        String t = getSharedPreferences(PREFS_UI, MODE_PRIVATE).getString("theme", "");
+        boolean night = "dark".equals(t) || (!"light".equals(t) && (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
+        applySystemBars(night);
     }
 
     /** v3.18: the page can pick light or dark itself (the player's theme button), so the bars follow the page. */
