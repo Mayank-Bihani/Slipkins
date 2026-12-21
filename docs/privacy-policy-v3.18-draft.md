@@ -42,7 +42,7 @@ The app shows ads, which keep the game free. Ads come from these advertising par
 
 - **AppLovin MAX** (AppLovin Corporation), [privacy policy](https://www.applovin.com/privacy/)
 - **Unity LevelPlay**, formerly ironSource (Unity Technologies), [privacy policy](https://unity.com/legal/game-player-and-app-user-privacy-policy)
-- **Google AdMob** (Google LLC), [how Google uses information from apps that use its services](https://policies.google.com/technologies/partner-sites)
+- **Google Ad Manager** (Google LLC), [how Google uses information from apps that use its services](https://policies.google.com/technologies/partner-sites)
 
 These partners, and the ad networks they work with, may collect: the Android advertising ID and other device identifiers; your IP address and approximate location derived from it; device model, operating system, language and network type; app name and version; and how you interact with ads (views, clicks, completions). They use it to choose, show and measure ads, to prevent fraud and, where you allow it, to show ads based on your interests. The ad networks that each partner works with are listed on that partner's website.
 

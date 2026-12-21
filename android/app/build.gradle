@@ -4,12 +4,20 @@ plugins {
     id 'com.google.firebase.crashlytics'
 }
 
-// Ads and in-app purchase ids live in ../monetization.properties (TODO_ placeholders until the real ones come in).
+// Ads and in-app purchase ids: android/monetization.properties holds TODO_ placeholders and is committed.
+// The real ids go in android/monetization.local.properties, which is never committed (the repo is public):
+// GitHub Actions writes it from the MONETIZATION_PROPERTIES repo secret, and a local build can keep its own copy.
 def money = new Properties()
 file('../monetization.properties').withInputStream { money.load(it) }
+def moneyLocal = file('../monetization.local.properties')
+if (moneyLocal.exists()) moneyLocal.withInputStream { money.load(it) }
 def moneyValue = { String k -> (money.getProperty(k) ?: '').trim() }
-// AdMob refuses to start without an app id in the manifest, so Google's public sample app id stands in until the real one is set.
-def admobAppId = moneyValue('admob.appId').startsWith('TODO_') || moneyValue('admob.appId').isEmpty() ? 'ca-app-pub-3940256099942544~3347511713' : moneyValue('admob.appId')
+def moneySet = { String k -> !moneyValue(k).isEmpty() && !moneyValue(k).startsWith('TODO_') }
+// Google Mobile Ads needs one of two manifest entries: an AdMob app id, or the Ad Manager flag.
+// With an AdMob app id set the Google layer runs as AdMob; without one it runs as Google Ad Manager (unit paths like /1234/...).
+def googleAdManager = !moneySet('admob.appId')
+def googleMetaName = googleAdManager ? 'com.google.android.gms.ads.AD_MANAGER_APP' : 'com.google.android.gms.ads.APPLICATION_ID'
+def googleMetaValue = googleAdManager ? 'true' : moneyValue('admob.appId')
 
 android {
     namespace 'com.neurodicted.slipkins'
@@ -23,10 +31,11 @@ android {
         versionCode 13
         versionName '3.18'
 
-        manifestPlaceholders = [admobAppId: admobAppId]
-        ['max.sdkKey', 'max.rewarded', 'max.interstitial', 'max.banner',
-         'levelplay.appKey', 'levelplay.rewarded', 'levelplay.interstitial', 'levelplay.banner',
-         'admob.appId', 'admob.rewarded', 'admob.interstitial', 'admob.banner',
+        manifestPlaceholders = [googleAdsMetaName: googleMetaName, googleAdsMetaValue: googleMetaValue]
+        buildConfigField 'boolean', 'GOOGLE_AD_MANAGER', googleAdManager ? 'true' : 'false'
+        ['max.sdkKey', 'max.rewarded', 'max.interstitial', 'max.banner', 'max.mrec',
+         'levelplay.appKey', 'levelplay.rewarded', 'levelplay.interstitial', 'levelplay.banner', 'levelplay.mrec',
+         'admob.appId', 'admob.rewarded', 'admob.interstitial', 'admob.banner', 'admob.mrec',
          'play.licenseKey'].each { k ->
             buildConfigField 'String', k.replace('.', '_').toUpperCase(), '"' + moneyValue(k).replace('"', '') + '"'
         }

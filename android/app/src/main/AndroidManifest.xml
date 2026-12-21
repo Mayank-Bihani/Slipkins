@@ -28,10 +28,10 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="news" />
-        <!-- AdMob app ID from android/monetization.properties (Google's public sample ID until the real one is set). -->
+        <!-- Google Mobile Ads: the AdMob app id when one is set, otherwise the Google Ad Manager flag (see app/build.gradle). -->
         <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="${admobAppId}" />
+            android:name="${googleAdsMetaName}"
+            android:value="${googleAdsMetaValue}" />
         <!-- Start Google Mobile Ads off the main thread so the first frame of the game is not held up. -->
         <meta-data
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"

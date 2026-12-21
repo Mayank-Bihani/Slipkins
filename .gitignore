@@ -17,3 +17,6 @@ web/slipkins.html
 .DS_Store
 .vscode/
 node_modules/
+
+# Real ad and purchase ids (written by CI from the MONETIZATION_PROPERTIES secret; never committed)
+android/monetization.local.properties

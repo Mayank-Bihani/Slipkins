@@ -29,6 +29,14 @@ jobs:
       - name: Check the committed app assets are up to date
         run: git diff --exit-code -- android/app/src/main/assets
 
+      # Real ad and purchase ids come from a repo secret, because the repo is public. Without the secret
+      # (for example on a pull request from a fork) the build uses the TODO_ placeholders and test ads.
+      - name: Write the real ad and purchase ids
+        env:
+          MONEY: ${{ secrets.MONETIZATION_PROPERTIES }}
+        run: |
+          if [ -n "$MONEY" ]; then printf '%s\n' "$MONEY" > android/monetization.local.properties; echo "Real ids written"; else echo "No MONETIZATION_PROPERTIES secret: placeholders only"; fi
+
       - name: Check the upload key secrets are set
         env:
           KS: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
