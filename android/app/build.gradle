@@ -13,6 +13,19 @@ def moneyLocal = file('../monetization.local.properties')
 if (moneyLocal.exists()) moneyLocal.withInputStream { money.load(it) }
 def moneyValue = { String k -> (money.getProperty(k) ?: '').trim() }
 def moneySet = { String k -> !moneyValue(k).isEmpty() && !moneyValue(k).startsWith('TODO_') }
+// Google Mobile Ads 25.x will not start without an app id in the manifest, Ad Manager apps included
+// (Ad Manager > Inventory > Apps shows it as ca-app-pub-...~...). Until gam.appId is set, Google's public sample
+// app id stands in, so no build can crash at launch, and Play builds skip Ad Manager (see Ads.unit).
+// A Play (release) build that has real Ad Manager units but no gam.appId stops with an error instead of shipping.
+def gamSampleAppId = 'ca-app-pub-3940256099942544~3347511713'
+def gamAppId = moneySet('gam.appId') ? moneyValue('gam.appId') : gamSampleAppId
+def gamUnitsSet = ['gam.rewarded', 'gam.interstitial', 'gam.banner'].any { moneySet(it) }
+gradle.taskGraph.whenReady { graph ->
+    if (gamUnitsSet && !moneySet('gam.appId') && graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+        throw new GradleException('Ad Manager unit paths are set but gam.appId is missing. Add gam.appId=ca-app-pub-...~... ' +
+            '(Ad Manager > Inventory > Apps) to the MONETIZATION_PROPERTIES secret or monetization.local.properties.')
+    }
+}
 android {
     namespace 'com.neurodicted.slipkins'
     compileSdk 36
@@ -25,9 +38,11 @@ android {
         versionCode 13
         versionName '3.18'
 
+        manifestPlaceholders = [gamAppId: gamAppId]
+
         ['max.sdkKey', 'max.rewarded', 'max.interstitial', 'max.banner', 'max.mrec',
          'levelplay.appKey', 'levelplay.rewarded', 'levelplay.interstitial', 'levelplay.banner', 'levelplay.mrec',
-         'gam.rewarded', 'gam.interstitial', 'gam.banner', 'gam.mrec',
+         'gam.appId', 'gam.rewarded', 'gam.interstitial', 'gam.banner', 'gam.mrec',
          'play.licenseKey'].each { k ->
             buildConfigField 'String', k.replace('.', '_').toUpperCase(), '"' + moneyValue(k).replace('"', '') + '"'
         }

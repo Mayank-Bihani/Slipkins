@@ -141,6 +141,8 @@ final class Ads {
             case GAM:
                 // A debug build always uses Ad Manager's test units; a Play build uses the real ones, or skips Ad Manager.
                 if (BuildConfig.DEBUG) return RV.equals(fmt) ? TEST_GAM_RV : IN.equals(fmt) ? TEST_GAM_IN : TEST_GAM_BN;
+                // Without the real Ad Manager app id the SDK runs on Google's sample id, so real units are not used.
+                if (!set(BuildConfig.GAM_APPID)) return null;
                 v = RV.equals(fmt) ? BuildConfig.GAM_REWARDED : IN.equals(fmt) ? BuildConfig.GAM_INTERSTITIAL : BuildConfig.GAM_BANNER;
                 return set(v) ? v : null;
             default:

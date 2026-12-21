@@ -28,7 +28,11 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="news" />
-        <!-- Google Mobile Ads runs as Google Ad Manager (no AdMob app id). -->
+        <!-- Google Mobile Ads runs as Google Ad Manager. The SDK still needs an app id at launch: the Ad Manager
+             app id (gam.appId), or Google's public sample id until it is set (see app/build.gradle). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${gamAppId}" />
         <meta-data
             android:name="com.google.android.gms.ads.AD_MANAGER_APP"
             android:value="true" />
