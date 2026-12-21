@@ -38,7 +38,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 .pill.alt{background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--shadow)}
 .pill.dark{background:var(--btn);color:var(--btnink);box-shadow:0 4px 0 var(--shadow)}
 .pill.ad{background:#1fa67a;box-shadow:0 4px 0 #13724f}
-.pill.gold{background:var(--gold);color:#4a2c00;box-shadow:0 4px 0 var(--gold2)}
+.pill.gold{background:var(--gold);color:#4a2c00;box-shadow:0 4px 0 var(--gold2)}.pill .camt,.pill .camt span{color:inherit;font-size:inherit}
 .pill:disabled{opacity:.45;box-shadow:none}
 .pill.sm{min-height:40px;padding:0 14px;font-size:15px}
 .pill small{font-weight:700;opacity:.85}
@@ -226,13 +226,13 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 #game.w10{background:radial-gradient(120% 70% at 50% 0%,light-dark(#edf3f8,#1d2a36),light-dark(#d3dfe9,#0e161e))}
 #game.w11{background:radial-gradient(120% 70% at 50% 0%,light-dark(#fff0f2,#3d1520),light-dark(#f4d3da,#200a10))}
 #game.wd{background:radial-gradient(120% 70% at 50% 0%,light-dark(#fff4e0,#3a2a14),light-dark(#ffe2c4,#1d1508))}
-.meter{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 16px;padding:6px 12px;border-radius:999px;background:light-dark(rgba(255,255,255,.7),rgba(22,54,80,.7));font-size:14px;color:var(--ink2);align-self:center}
+.meter{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 16px;padding:6px 12px;white-space:nowrap;border-radius:999px;background:light-dark(rgba(255,255,255,.7),rgba(22,54,80,.7));font-size:14px;color:var(--ink2);align-self:center}
 .meter .ms{display:flex;gap:2px}.meter .ms svg{width:20px;height:20px;transition:transform .3s}
 .meter .ms svg.off{transform:scale(.8)}
 .meter b{color:var(--ink);font:600 15px Fredoka,sans-serif}
 #stage{flex:1;position:relative;touch-action:none}
 #stage.stuck canvas{filter:saturate(.45) brightness(.92);transition:filter .3s}
-.meter.stuck{background:#e5533a;color:#fff;padding:8px 16px;flex-wrap:wrap;row-gap:0;text-align:center;max-width:calc(100% - 32px);box-shadow:0 4px 12px rgba(200,60,30,.35);animation:rise .35s cubic-bezier(.2,1.4,.4,1) both}.meter.stuck b{color:#fff;font-size:17px}.meter.stuck span{color:#fff;opacity:.95}
+.meter.stuck{background:#e5533a;color:#fff;padding:8px 16px;flex-wrap:wrap;white-space:normal;row-gap:0;text-align:center;max-width:calc(100% - 32px);box-shadow:0 4px 12px rgba(200,60,30,.35);animation:rise .35s cubic-bezier(.2,1.4,.4,1) both}.meter.stuck b{color:#fff;font-size:17px}.meter.stuck span{color:#fff;opacity:.95}
 .foot .ico.pulse#reset{color:#ff6b4a}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #tip{min-height:46px;margin:0 20px;text-align:center;color:var(--ink2);font-size:15.5px;line-height:1.35;display:grid;place-items:center}
@@ -253,6 +253,8 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 #moves span{font-size:13px;color:var(--ink2)}
 /* overlays */
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,30,50,.42);padding:20px;animation:fade .25s ease-out;z-index:20}
+/* Docked panels (v3.18): above or below the part of the board they are about, which stays visible */
+.ov.dock{background:rgba(8,30,50,.14);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}.ov.dock .panel{padding:14px 14px 12px;border-radius:22px;width:min(420px,100%)}.ov.dock h2{font-size:20px;margin:0 0 4px}.ov.dock .panel>p{font-size:14px;margin:0 0 10px}.ov.dock .unl{margin:4px 0}.ov.dock .trow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ov.dock .trow .pill{width:100%;min-height:42px;padding:0 10px;font-size:15px;line-height:1.1}.ov.dock .trow .pill:only-child{grid-column:1/-1}.ov.dock .trow .pill:first-child:nth-last-child(odd){grid-column:1/-1}
 .panel{position:relative;background:var(--card);border-radius:28px;padding:24px 20px 20px;width:min(370px,100%);max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;text-align:center;box-shadow:0 18px 50px rgba(0,20,40,.35);animation:rise .38s cubic-bezier(.2,1.4,.4,1)}
 .panel h2{margin:0;font-size:32px;font-weight:600;line-height:1.05}
 .panel p{margin:8px 0 12px;color:var(--ink2)}
@@ -873,7 +875,19 @@ addEventListener('popstate', () => {
   if (screen !== 'title') syncHist();
 });
 
-function panel(html) { const p = $('#panel'); p.innerHTML = html; $('#ov').hidden = false; p.scrollTop = 0; syncBanner(); }
+function panel(html) { const p = $('#panel'), o = $('#ov'); o.classList.remove('dock'); o.style.alignItems = ''; p.style.maxHeight = ''; p.innerHTML = html; o.hidden = false; p.scrollTop = 0; syncBanner(); }
+// Moves the open panel above or below the board so the rows it talks about stay in view: the whole board
+// (rows left out), or just the given cells. Picks the side with more room; the panel scrolls if it is still too tall.
+function dockPanel(cells) {
+  const o = $('#ov'), p = $('#panel'); if (o.hidden || !G || !geo.ok) return;
+  const r = cv.getBoundingClientRect(), cs = geo.cs;
+  let top = r.top + geo.oy, bot = top + cs * G.H;
+  if (cells && cells.length) { const ys = cells.map(c => c[1]); top = r.top + cyp(Math.min(...ys)) - cs * .62; bot = r.top + cyp(Math.max(...ys)) + cs * .62; }
+  o.classList.add('dock');
+  const vh = window.innerHeight, below = vh - bot - 14, above = top - 14, down = below >= above;
+  o.style.alignItems = down ? 'end' : 'start';
+  p.style.maxHeight = Math.max(150, Math.floor(down ? below : above)) + 'px';
+}
 function closePanel() { $('#ov').hidden = true; syncBanner(); }
 $('#ov').addEventListener('click', e => { if (e.target.id === 'ov' && $('#ov').dataset.soft === '1') closePanel(); const c = e.target.closest('[data-close]'); if (c) { SFX.tap(); closePanel(); } });
 const softPanel = html => { panel(html); $('#ov').dataset.soft = '1'; };
@@ -1461,7 +1475,12 @@ function updateHud() {
   const p2 = G.L.par + Math.max(2, Math.ceil(G.L.par * .35)), s = starsFor(G.L, G.moves + 1);
   const left = s === 3 ? G.L.par - G.moves : p2 - G.moves, mv = n => n + (n === 1 ? ' move' : ' moves');
   const kin = G.cr.filter(o => o[2] <= 2), home = kin.filter(o => '123'.indexOf(G.g[o[1]][o[0]]) === o[2]).length;
-  m.innerHTML = `<span class="ms">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span><b>${s === 3 ? mv(left) + ' left for 3 stars' : s === 2 ? mv(left) + ' left for 2 stars' : '1 star'}</b><span>${kin.length > 1 ? home + ' of ' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`;
+  const stars = `<span class="ms">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span>`;
+  m.innerHTML = `${stars}<b>${s === 3 ? mv(left) + ' left for 3 stars' : s === 2 ? mv(left) + ' left for 2 stars' : '1 star'}</b><span>${kin.length > 1 ? home + ' of ' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`;
+  // keep it on one line on narrow phones: shorter words first, then drop par
+  const room = () => { const w = m.parentElement ? m.parentElement.clientWidth : 0; return w > 0 ? w - 32 : 1e9; };
+  if (m.scrollWidth > room()) m.innerHTML = `${stars}<b>${s === 1 ? '1 star' : mv(left) + ' left'}</b><span>${kin.length > 1 ? home + '/' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`;
+  if (m.scrollWidth > room()) m.innerHTML = `${stars}<b>${s === 1 ? '1 star' : mv(left) + ' left'}</b>${kin.length > 1 ? `<span>${home}/${kin.length} home</span>` : ''}`;
 }
 function markHappy(silent) {
   G.cr.forEach((o, k) => {
@@ -1516,6 +1535,7 @@ function finishMove() {
 
 function winLevel() {
   G.done = true;
+  if (G.urT) { G.urT = 0; setTip(''); $('#undo').classList.remove('pulse'); $('#reset').classList.remove('pulse'); } // the Undo and Restart lesson waits for a later level
   const L = G.L, st = starsFor(L, G.moves);
   const before = total(), prev = L.daily ? (save.glide.res[L.day] || 0) : (save.stars[L.id] || 0);
   const first = L.daily ? !save.glide.res[L.day] : save.stars[L.id] == null;
@@ -1773,6 +1793,7 @@ function introFor(L, i) {
     const t0 = now(), one = fresh.length === 1;
     hardPanel(`<h2>${one ? fresh[0].name : 'Something new'}</h2>${one ? `<p>${fresh[0].line}</p>` : fresh.map(p => `<div class="unl"><div><b>${p.name}</b><span>${p.line}</span></div></div>`).join('')}
       <div class="trow"><button class="pill" id="pGot">Got it</button></div>`);
+    if (cells.length) dockPanel(cells);
     $('#pGot').addEventListener('click', () => {
       SFX.tap(); closePanel();
       if (G === g0) { G.spot.until = now() + 2400; G.idle = now(); }
@@ -1803,7 +1824,7 @@ function afterMove() {
     return;
   }
   // levels 4 to 10, once: a short lesson on Undo, then Restart (v3.18)
-  if (!G.urT && !save.seen.urTut && !G.L.daily && G.i >= LESSONS && G.i < 10 && !G.done && dn != null) {
+  if (!G.urT && !save.seen.urTut && !G.L.daily && G.i >= LESSONS && G.i < 10 && !G.done && dn != null && dn > 0) {
     G.urT = 1; track('tutorial_undo_restart', Object.assign(lvP(G.L, G.i), { step: 'undo_shown' }));
     setTip('<span class="lesson">Undo</span> Tap <b>Undo</b> to take back your last move. It is free.', 'hint'); updateHud();
   }
@@ -1818,7 +1839,7 @@ function showStuck() {
   $('#sRe').addEventListener('click', () => { act('restart'); restart(); });
   $('#sLook').addEventListener('click', () => { act('look'); SFX.tap(); closePanel(); });
   const w = $('#sWatch'); if (w) w.addEventListener('click', () => { act('watch'); watchSolution(); });
-  wireHome();
+  wireHome(); dockPanel();
   setTimeout(() => { const b = $('#sUndo'); if (b) b.focus({ preventScroll: true }); }, 50);
 }
 function watchSolution() { // levels 1 to 30, once per level: the game plays one way home, then hands it back

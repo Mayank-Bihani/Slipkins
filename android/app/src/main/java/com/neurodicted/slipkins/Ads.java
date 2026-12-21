@@ -620,7 +620,7 @@ final class Ads {
 
         void rewarded(Slot s) {
             main.post(() -> {
-                if (!earned) ev("ad_reward", "ad_format", fmt, "network", s.net, "placement", placement);
+                if (!earned) ev("reward_earned", "ad_format", fmt, "network", s.net, "placement", placement);
                 earned = true;
             });
         }
