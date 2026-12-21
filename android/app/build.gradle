@@ -94,6 +94,24 @@ dependencies {
     implementation 'com.applovin.mediation:google-ad-manager-adapter:25.6.0.0'
     implementation 'com.unity3d.ads-mediation:mediation-sdk:9.8.0'
     implementation 'com.google.android.gms:play-services-ads:25.6.0'
+
+    // Network adapters (v3.18). Each network's SDK is shared by both mediations, so the MAX and LevelPlay adapters
+    // are picked to need the very same SDK version, and the app carries one copy of each:
+    //   Unity Ads 4.22.0, DT Exchange 8.5.2, Mintegral 17.2.31, Liftoff (Vungle) 7.8.1, Meta Audience Network 6.22.1.
+    // When updating one, update both adapters for that network to a pair built on the same SDK version.
+    // MAX: ironSource (built on LevelPlay 9.8.0, the same SDK the app already uses), Google (Ad Manager adapter above).
+    implementation 'com.applovin.mediation:ironsource-adapter:9.8.0.0.0'
+    implementation 'com.applovin.mediation:unityads-adapter:4.22.0.0'
+    implementation 'com.applovin.mediation:fyber-adapter:8.5.2.0'
+    implementation 'com.applovin.mediation:mintegral-adapter:17.2.31.0'
+    implementation 'com.applovin.mediation:vungle-adapter:7.8.1.0'
+    implementation 'com.applovin.mediation:facebook-adapter:6.22.1.0'
+    // LevelPlay. Its Google adapter is left out (see above).
+    implementation 'com.unity3d.ads-mediation:unityads-adapter:5.17.0'
+    implementation 'com.unity3d.ads-mediation:fyber-adapter:5.14.0'
+    implementation 'com.unity3d.ads-mediation:mintegral-adapter:5.26.0'
+    implementation 'com.unity3d.ads-mediation:vungle-adapter:5.19.0'
+    implementation 'com.unity3d.ads-mediation:facebook-adapter:5.8.0'
     // Consent (GDPR and US states) through Google's User Messaging Platform, read by all three mediations
     implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
     // Google Play Billing for the seven in-app products

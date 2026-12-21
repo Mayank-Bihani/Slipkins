@@ -10,6 +10,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Mintegral publishes its SDK only in its own repository (used by the MAX and LevelPlay Mintegral adapters).
+        maven {
+            url 'https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea'
+            content { includeGroup 'com.mbridge.msdk.oversea' }
+        }
     }
 }
 rootProject.name = "Slipkins"
