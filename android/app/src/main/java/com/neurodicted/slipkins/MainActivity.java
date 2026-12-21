@@ -44,7 +44,7 @@ import java.util.Map;
  *
  * Since v3.14 the page also talks to the app through window.SlipkinsNative (see Bridge below):
  * game events go to Firebase Analytics, page errors to Crashlytics, and the player can turn on a daily
- * Daily Glide reminder. Since v3.18 the bridge also shows real ads ({@link Ads}: MAX, LevelPlay, AdMob),
+ * Daily Glide reminder. Since v3.18 the bridge also shows real ads ({@link Ads}: MAX, LevelPlay, Google Ad Manager),
  * sells the seven Play products ({@link Billing}) and asks for privacy consent ({@link Consent}).
  */
 public class MainActivity extends Activity {
@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> Consent.showOptions(MainActivity.this, () -> { if (ads != null) ads.applyPrivacy(); }));
         }
 
-        /** Debug builds only: opens a network's own test screen ("max", "levelplay" or "admob"). */
+        /** Debug builds only: opens a network's own test screen ("max", "levelplay" or "gam"). */
         @JavascriptInterface
         public void adTestTool(String network) {
             if (BuildConfig.DEBUG) runOnUiThread(() -> { if (ads != null) ads.testTool(network); });

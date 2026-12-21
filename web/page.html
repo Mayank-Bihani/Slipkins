@@ -1105,7 +1105,7 @@ function buildShop() {
    (NATIVE.grantDone) so it stops handing it over. Prices are Play's own, in the player's currency. */
 function adToolsHtml() {
   if (STORE || !(NATIVE && NATIVE.adTestTool)) return '';
-  return `<p class="note" style="margin:10px 0 4px">Ad test screens (debug app only)</p><div class="trow"><button class="pill alt sm" data-adtool="max">MAX</button><button class="pill alt sm" data-adtool="levelplay">LevelPlay</button><button class="pill alt sm" data-adtool="admob">Google</button></div>`;
+  return `<p class="note" style="margin:10px 0 4px">Ad test screens (debug app only)</p><div class="trow"><button class="pill alt sm" data-adtool="max">MAX</button><button class="pill alt sm" data-adtool="levelplay">LevelPlay</button><button class="pill alt sm" data-adtool="gam">Ad Manager</button></div>`;
 }
 function wireAdTools() { $('#shopBody').querySelectorAll('[data-adtool]').forEach(b => b.addEventListener('click', () => { SFX.tap(); try { NATIVE.adTestTool(b.dataset.adtool); } catch (e) {} })); }
 function buildRealShop() {

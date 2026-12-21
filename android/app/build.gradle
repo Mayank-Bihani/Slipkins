@@ -13,12 +13,6 @@ def moneyLocal = file('../monetization.local.properties')
 if (moneyLocal.exists()) moneyLocal.withInputStream { money.load(it) }
 def moneyValue = { String k -> (money.getProperty(k) ?: '').trim() }
 def moneySet = { String k -> !moneyValue(k).isEmpty() && !moneyValue(k).startsWith('TODO_') }
-// Google Mobile Ads needs one of two manifest entries: an AdMob app id, or the Ad Manager flag.
-// With an AdMob app id set the Google layer runs as AdMob; without one it runs as Google Ad Manager (unit paths like /1234/...).
-def googleAdManager = !moneySet('admob.appId')
-def googleMetaName = googleAdManager ? 'com.google.android.gms.ads.AD_MANAGER_APP' : 'com.google.android.gms.ads.APPLICATION_ID'
-def googleMetaValue = googleAdManager ? 'true' : moneyValue('admob.appId')
-
 android {
     namespace 'com.neurodicted.slipkins'
     compileSdk 36
@@ -31,11 +25,9 @@ android {
         versionCode 13
         versionName '3.18'
 
-        manifestPlaceholders = [googleAdsMetaName: googleMetaName, googleAdsMetaValue: googleMetaValue]
-        buildConfigField 'boolean', 'GOOGLE_AD_MANAGER', googleAdManager ? 'true' : 'false'
         ['max.sdkKey', 'max.rewarded', 'max.interstitial', 'max.banner', 'max.mrec',
          'levelplay.appKey', 'levelplay.rewarded', 'levelplay.interstitial', 'levelplay.banner', 'levelplay.mrec',
-         'admob.appId', 'admob.rewarded', 'admob.interstitial', 'admob.banner', 'admob.mrec',
+         'gam.rewarded', 'gam.interstitial', 'gam.banner', 'gam.mrec',
          'play.licenseKey'].each { k ->
             buildConfigField 'String', k.replace('.', '_').toUpperCase(), '"' + moneyValue(k).replace('"', '') + '"'
         }
@@ -93,12 +85,13 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-config'
 
-    // Ads (v3.18): three mediations in a chain set by Remote Config. One Google Mobile Ads version for everything:
-    // MAX's Google adapter 25.6.0.0 is built for play-services-ads 25.6.0, so both are pinned together.
-    // LevelPlay's own Google adapter is left out on purpose: its 5.x versions use Google's Next-Gen ads SDK,
-    // which cannot sit next to play-services-ads in one app. Google demand comes through MAX and AdMob itself.
+    // Ads (v3.18): three mediations in a chain set by Remote Config: AppLovin MAX, LevelPlay, Google Ad Manager.
+    // One Google Mobile Ads version for everything: MAX's Google Ad Manager adapter 25.6.0.0 is built for
+    // play-services-ads 25.6.0, so both are pinned together. LevelPlay's own Google adapter is left out on purpose:
+    // its 5.x versions use Google's Next-Gen ads SDK, which cannot sit next to play-services-ads in one app.
+    // Google demand comes through MAX's Ad Manager adapter and Ad Manager itself.
     implementation 'com.applovin:applovin-sdk:13.7.1'
-    implementation 'com.applovin.mediation:google-adapter:25.6.0.0'
+    implementation 'com.applovin.mediation:google-ad-manager-adapter:25.6.0.0'
     implementation 'com.unity3d.ads-mediation:mediation-sdk:9.8.0'
     implementation 'com.google.android.gms:play-services-ads:25.6.0'
     // Consent (GDPR and US states) through Google's User Messaging Platform, read by all three mediations

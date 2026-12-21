@@ -27,11 +27,8 @@ import com.applovin.sdk.AppLovinSdk;
 import com.applovin.sdk.AppLovinSdkInitializationConfiguration;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdValue;
-import com.google.android.gms.ads.AdView;
-import com.google.android.gms.ads.BaseAdView;
 import com.google.android.gms.ads.admanager.AdManagerAdRequest;
 import com.google.android.gms.ads.admanager.AdManagerAdView;
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAd;
@@ -42,8 +39,6 @@ import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.RequestConfiguration;
 import com.google.android.gms.ads.ResponseInfo;
-import com.google.android.gms.ads.interstitial.InterstitialAd;
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
@@ -71,13 +66,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Real ads (v3.18): three mediations in a chain, AppLovin MAX, then ironSource LevelPlay, then Google AdMob.
+ * Real ads (v3.18): three mediations in a chain, AppLovin MAX, then ironSource LevelPlay, then Google Ad Manager.
  * The order for each format comes from Remote Config (ads_chain_rewarded, ads_chain_interstitial, ads_chain_banner).
  * When the first network has no ad (or takes longer than the timeout) the next one is asked; when all three fail
  * the chain is tried again after 30, 60, then every 120 seconds. One rewarded and one interstitial stay loaded.
  *
  * Ids come from android/monetization.properties. A network whose ids are still TODO_ placeholders is skipped, except
- * that debug builds use Google's public AdMob test units, so a debug APK always has test ads to show.
+ * that debug builds always use Google Ad Manager's public test units, so a debug APK always has test ads to show.
  */
 final class Ads {
     interface Host {
@@ -90,24 +85,19 @@ final class Ads {
         View web();
     }
 
-    static final String MAX = "max", LP = "levelplay", ADMOB = "admob";
+    static final String MAX = "max", LP = "levelplay", GAM = "gam";
     static final String RV = "rewarded", IN = "interstitial", BN = "banner";
     private static final String TAG = "SlipkinsAds";
     private static final String PREFS = "slipkins_ads";
     private static final int[] RETRY_SEC = {30, 60, 120};
 
-    // Google's public test units: they always fill and never pay. Debug builds always use these for the
-    // Google layer, so taps while testing never reach the real Google account. AdMob or Ad Manager ones,
-    // to match how the build is set up (see GOOGLE_AD_MANAGER in app/build.gradle).
-    private static final String TEST_ADMOB_RV = "ca-app-pub-3940256099942544/5224354917";
-    private static final String TEST_ADMOB_IN = "ca-app-pub-3940256099942544/1033173712";
-    private static final String TEST_ADMOB_BN = "ca-app-pub-3940256099942544/6300978111";
+    // Google Ad Manager's public test units: they always fill and never pay. Debug builds always use these,
+    // so taps while testing never reach the real Ad Manager account.
     private static final String TEST_GAM_RV = "/21775744923/example/rewarded";
     private static final String TEST_GAM_IN = "/21775744923/example/interstitial";
     private static final String TEST_GAM_BN = "/21775744923/example/fixed-size-banner";
-    /** The Google layer's name in events: Google Ad Manager unit paths start with "/". */
-    static final String GOOGLE_NAME = BuildConfig.GOOGLE_AD_MANAGER ? "Google Ad Manager" : "AdMob";
-    static boolean gamUnit(String u) { return u != null && u.startsWith("/"); }
+    /** Google Ad Manager's name in ad events. */
+    static final String GAM_NAME = "Google Ad Manager";
 
     private final Host host;
     private final Context app;
@@ -148,16 +138,11 @@ final class Ads {
                 if (!set(BuildConfig.LEVELPLAY_APPKEY)) return null;
                 v = RV.equals(fmt) ? BuildConfig.LEVELPLAY_REWARDED : IN.equals(fmt) ? BuildConfig.LEVELPLAY_INTERSTITIAL : BuildConfig.LEVELPLAY_BANNER;
                 return set(v) ? v : null;
-            case ADMOB:
-                // A debug build always uses Google's test units; a Play build uses the real ones, or skips Google.
-                if (BuildConfig.DEBUG) {
-                    if (BuildConfig.GOOGLE_AD_MANAGER) return RV.equals(fmt) ? TEST_GAM_RV : IN.equals(fmt) ? TEST_GAM_IN : TEST_GAM_BN;
-                    return RV.equals(fmt) ? TEST_ADMOB_RV : IN.equals(fmt) ? TEST_ADMOB_IN : TEST_ADMOB_BN;
-                }
-                v = RV.equals(fmt) ? BuildConfig.ADMOB_REWARDED : IN.equals(fmt) ? BuildConfig.ADMOB_INTERSTITIAL : BuildConfig.ADMOB_BANNER;
-                if (!set(v)) return null;
-                // Ad Manager paths need the Ad Manager setup, AdMob ids need the AdMob app id.
-                return gamUnit(v) == BuildConfig.GOOGLE_AD_MANAGER ? v : null;
+            case GAM:
+                // A debug build always uses Ad Manager's test units; a Play build uses the real ones, or skips Ad Manager.
+                if (BuildConfig.DEBUG) return RV.equals(fmt) ? TEST_GAM_RV : IN.equals(fmt) ? TEST_GAM_IN : TEST_GAM_BN;
+                v = RV.equals(fmt) ? BuildConfig.GAM_REWARDED : IN.equals(fmt) ? BuildConfig.GAM_INTERSTITIAL : BuildConfig.GAM_BANNER;
+                return set(v) ? v : null;
             default:
                 return null;
         }
@@ -171,10 +156,10 @@ final class Ads {
     static List<String> chain(String fmt) {
         List<String> out = new ArrayList<>();
         List<String> off = Rc.list("ads_disabled_networks");
-        if (off.contains("gam") || off.contains("google")) off.add(ADMOB);
+        if (off.contains("admob") || off.contains("google")) off.add(GAM);
         for (String n : Rc.list("ads_chain_" + fmt)) {
-            if ("gam".equals(n) || "google".equals(n)) n = ADMOB; // the Google layer answers to admob, gam or google
-            if ((MAX.equals(n) || LP.equals(n) || ADMOB.equals(n)) && !off.contains(n) && !out.contains(n) && unit(n, fmt) != null) out.add(n);
+            if ("admob".equals(n) || "google".equals(n)) n = GAM; // older names for the Google layer still work
+            if ((MAX.equals(n) || LP.equals(n) || GAM.equals(n)) && !off.contains(n) && !out.contains(n) && unit(n, fmt) != null) out.add(n);
         }
         return out;
     }
@@ -216,7 +201,7 @@ final class Ads {
         Log.d(TAG, "chains: rewarded " + chain(RV) + ", interstitial " + chain(IN) + ", banner " + chain(BN));
     }
 
-    /** Consent for MAX and LevelPlay (AdMob reads the saved IAB answer itself). Also after "Privacy choices". */
+    /** Consent for MAX and LevelPlay (Google Ad Manager reads the saved IAB answer itself). Also after "Privacy choices". */
     void applyPrivacy() {
         try {
             if (Consent.gdprApplies(app)) {
@@ -267,13 +252,13 @@ final class Ads {
                     });
                     break;
                 }
-                case ADMOB: {
-                    List<String> tests = Rc.list("ads_test_devices_admob");
-                    // AdMob ids are case sensitive, so read them again without lowercasing.
+                case GAM: {
+                    List<String> tests = Rc.list("ads_test_devices_gam");
+                    // Google's test device ids are case sensitive, so read them again without lowercasing.
                     List<String> exact = new ArrayList<>();
-                    for (String t : Rc.str("ads_test_devices_admob").split(",")) if (!t.trim().isEmpty()) exact.add(t.trim());
+                    for (String t : Rc.str("ads_test_devices_gam").split(",")) if (!t.trim().isEmpty()) exact.add(t.trim());
                     if (!tests.isEmpty()) MobileAds.setRequestConfiguration(new RequestConfiguration.Builder().setTestDeviceIds(exact).build());
-                    new Thread(() -> MobileAds.initialize(app, s2 -> main.post(() -> netDone(ADMOB, true))), "admob-start").start();
+                    new Thread(() -> MobileAds.initialize(app, s2 -> main.post(() -> netDone(GAM, true))), "gam-start").start();
                     break;
                 }
                 default:
@@ -352,7 +337,7 @@ final class Ads {
         host.js("window.slipkins&&slipkins.adDone(" + id + "," + shown + "," + earned + ")");
     }
 
-    /** Debug builds only: each network's own test screen (MAX mediation debugger, LevelPlay test suite, AdMob ad inspector). */
+    /** Debug builds only: each network's own test screen (MAX mediation debugger, LevelPlay test suite, Google ad inspector). */
     void testTool(String net) {
         if (!BuildConfig.DEBUG) return;
         Activity a = host.activity();
@@ -360,7 +345,7 @@ final class Ads {
             try {
                 if (MAX.equals(net)) AppLovinSdk.getInstance(app).showMediationDebugger();
                 else if (LP.equals(net)) LevelPlay.launchTestSuite(a);
-                else if (ADMOB.equals(net)) MobileAds.openAdInspector(a, e -> { if (e != null) Log.w(TAG, "ad inspector: " + e.getMessage()); });
+                else if (GAM.equals(net)) MobileAds.openAdInspector(a, e -> { if (e != null) Log.w(TAG, "ad inspector: " + e.getMessage()); });
             } catch (Throwable t) {
                 Log.w(TAG, "test tool " + net, t);
             }
@@ -454,32 +439,26 @@ final class Ads {
         @Override void show(Activity a, String where) { if (rv != null) rv.showAd(a); else in.showAd(a); }
     }
 
-    private final class AdmobSlot extends Slot {
+    private final class GamSlot extends Slot {
         RewardedAd rv;
-        InterstitialAd in;
+        AdManagerInterstitialAd in;
         boolean busy;
 
-        AdmobSlot(String fmt) { super(ADMOB, fmt); }
+        GamSlot(String fmt) { super(GAM, fmt); }
 
         @Override void load() {
             if (busy) return;
             busy = true;
-            boolean gam = gamUnit(unit);
-            AdRequest req = gam ? new AdManagerAdRequest.Builder().build() : new AdRequest.Builder().build();
+            AdManagerAdRequest req = new AdManagerAdRequest.Builder().build();
             if (RV.equals(fmt)) {
                 RewardedAd.load(app, unit, req, new RewardedAdLoadCallback() {
-                    @Override public void onAdLoaded(RewardedAd ad) { busy = false; rv = ad; prepare(ad.getResponseInfo()); ad.setFullScreenContentCallback(callbacks()); ad.setOnPaidEventListener(v -> paid(v, ad.getResponseInfo())); owner().loaded(AdmobSlot.this); }
-                    @Override public void onAdFailedToLoad(LoadAdError e) { busy = false; owner().failed(AdmobSlot.this, "admob_" + e.getCode()); }
-                });
-            } else if (gam) {
-                AdManagerInterstitialAd.load(app, unit, (AdManagerAdRequest) req, new AdManagerInterstitialAdLoadCallback() {
-                    @Override public void onAdLoaded(AdManagerInterstitialAd ad) { busy = false; in = ad; prepare(ad.getResponseInfo()); ad.setFullScreenContentCallback(callbacks()); ad.setOnPaidEventListener(v -> paid(v, ad.getResponseInfo())); owner().loaded(AdmobSlot.this); }
-                    @Override public void onAdFailedToLoad(LoadAdError e) { busy = false; owner().failed(AdmobSlot.this, "admob_" + e.getCode()); }
+                    @Override public void onAdLoaded(RewardedAd ad) { busy = false; rv = ad; prepare(ad.getResponseInfo()); ad.setFullScreenContentCallback(callbacks()); ad.setOnPaidEventListener(v -> paid(v, ad.getResponseInfo())); owner().loaded(GamSlot.this); }
+                    @Override public void onAdFailedToLoad(LoadAdError e) { busy = false; owner().failed(GamSlot.this, "gam_" + e.getCode()); }
                 });
             } else {
-                InterstitialAd.load(app, unit, req, new InterstitialAdLoadCallback() {
-                    @Override public void onAdLoaded(InterstitialAd ad) { busy = false; in = ad; prepare(ad.getResponseInfo()); ad.setFullScreenContentCallback(callbacks()); ad.setOnPaidEventListener(v -> paid(v, ad.getResponseInfo())); owner().loaded(AdmobSlot.this); }
-                    @Override public void onAdFailedToLoad(LoadAdError e) { busy = false; owner().failed(AdmobSlot.this, "admob_" + e.getCode()); }
+                AdManagerInterstitialAd.load(app, unit, req, new AdManagerInterstitialAdLoadCallback() {
+                    @Override public void onAdLoaded(AdManagerInterstitialAd ad) { busy = false; in = ad; prepare(ad.getResponseInfo()); ad.setFullScreenContentCallback(callbacks()); ad.setOnPaidEventListener(v -> paid(v, ad.getResponseInfo())); owner().loaded(GamSlot.this); }
+                    @Override public void onAdFailedToLoad(LoadAdError e) { busy = false; owner().failed(GamSlot.this, "gam_" + e.getCode()); }
                 });
             }
         }
@@ -487,7 +466,7 @@ final class Ads {
         private String source;
 
         private void prepare(ResponseInfo info) {
-            source = GOOGLE_NAME;
+            source = GAM_NAME;
             try {
                 AdapterResponseInfo a = info == null ? null : info.getLoadedAdapterResponseInfo();
                 if (a != null && a.getAdSourceName() != null) source = a.getAdSourceName();
@@ -495,21 +474,21 @@ final class Ads {
         }
 
         private void paid(AdValue v, ResponseInfo info) {
-            main.post(() -> revenue(GOOGLE_NAME, source, fmt, unit, v.getValueMicros() / 1_000_000.0, v.getCurrencyCode()));
+            main.post(() -> revenue(GAM_NAME, source, fmt, unit, v.getValueMicros() / 1_000_000.0, v.getCurrencyCode()));
         }
 
         private FullScreenContentCallback callbacks() {
             return new FullScreenContentCallback() {
-                @Override public void onAdShowedFullScreenContent() { owner().shown(AdmobSlot.this, source); }
-                @Override public void onAdFailedToShowFullScreenContent(AdError e) { rv = null; in = null; owner().showFailed(AdmobSlot.this, "admob_" + e.getCode()); }
-                @Override public void onAdDismissedFullScreenContent() { rv = null; in = null; owner().closed(AdmobSlot.this); }
+                @Override public void onAdShowedFullScreenContent() { owner().shown(GamSlot.this, source); }
+                @Override public void onAdFailedToShowFullScreenContent(AdError e) { rv = null; in = null; owner().showFailed(GamSlot.this, "gam_" + e.getCode()); }
+                @Override public void onAdDismissedFullScreenContent() { rv = null; in = null; owner().closed(GamSlot.this); }
             };
         }
 
         @Override boolean ready() { return rv != null || in != null; }
 
         @Override void show(Activity a, String where) {
-            if (rv != null) rv.show(a, item -> owner().rewarded(AdmobSlot.this));
+            if (rv != null) rv.show(a, item -> owner().rewarded(GamSlot.this));
             else if (in != null) in.show(a);
         }
     }
@@ -530,7 +509,7 @@ final class Ads {
         private Slot slot(String net) {
             Slot s = slots.get(net);
             if (s == null) {
-                s = MAX.equals(net) ? new MaxSlot(fmt) : LP.equals(net) ? new LpSlot(fmt) : new AdmobSlot(fmt);
+                s = MAX.equals(net) ? new MaxSlot(fmt) : LP.equals(net) ? new LpSlot(fmt) : new GamSlot(fmt);
                 slots.put(net, s);
             }
             return s;
@@ -711,7 +690,7 @@ final class Ads {
         private void refresh(boolean on) {
             if (view instanceof MaxAdView) { if (on) ((MaxAdView) view).startAutoRefresh(); else ((MaxAdView) view).stopAutoRefresh(); }
             else if (view instanceof LevelPlayBannerAdView) { if (on) ((LevelPlayBannerAdView) view).resumeAutoRefresh(); else ((LevelPlayBannerAdView) view).pauseAutoRefresh(); }
-            else if (view instanceof BaseAdView) { if (on) ((BaseAdView) view).resume(); else ((BaseAdView) view).pause(); }
+            else if (view instanceof AdManagerAdView) { if (on) ((AdManagerAdView) view).resume(); else ((AdManagerAdView) view).pause(); }
         }
 
         void pause() { paused = true; refresh(false); }
@@ -811,19 +790,17 @@ final class Ads {
                 box.addView(v, lp);
                 b.loadAd();
             } else {
-                BaseAdView g;
-                if (gamUnit(u)) { AdManagerAdView m = new AdManagerAdView(a); m.setAdSizes(AdSize.BANNER); g = m; }
-                else { AdView m = new AdView(a); m.setAdSize(AdSize.BANNER); g = m; }
+                AdManagerAdView g = new AdManagerAdView(a);
+                g.setAdSizes(AdSize.BANNER);
                 g.setAdUnitId(u);
                 g.setAdListener(new AdListener() {
-                    @Override public void onAdLoaded() { ok(ADMOB, t); }
-                    @Override public void onAdFailedToLoad(LoadAdError e) { bad(ADMOB, t, "admob_" + e.getCode()); }
+                    @Override public void onAdLoaded() { ok(GAM, t); }
+                    @Override public void onAdFailedToLoad(LoadAdError e) { bad(GAM, t, "gam_" + e.getCode()); }
                 });
-                g.setOnPaidEventListener(val -> main.post(() -> revenue(GOOGLE_NAME, GOOGLE_NAME, BN, u, val.getValueMicros() / 1_000_000.0, val.getCurrencyCode())));
+                g.setOnPaidEventListener(val -> main.post(() -> revenue(GAM_NAME, GAM_NAME, BN, u, val.getValueMicros() / 1_000_000.0, val.getCurrencyCode())));
                 v = g;
                 box.addView(v, lp);
-                if (g instanceof AdManagerAdView) ((AdManagerAdView) g).loadAd(new AdManagerAdRequest.Builder().build());
-                else g.loadAd(new AdRequest.Builder().build());
+                g.loadAd(new AdManagerAdRequest.Builder().build());
             }
             view = v;
             viewNet = net;
@@ -837,7 +814,7 @@ final class Ads {
             try {
                 if (v instanceof MaxAdView) ((MaxAdView) v).destroy();
                 else if (v instanceof LevelPlayBannerAdView) ((LevelPlayBannerAdView) v).destroy();
-                else if (v instanceof BaseAdView) ((BaseAdView) v).destroy();
+                else if (v instanceof AdManagerAdView) ((AdManagerAdView) v).destroy();
                 ViewGroup p = (ViewGroup) v.getParent();
                 if (p != null) p.removeView(v);
             } catch (Throwable t) {

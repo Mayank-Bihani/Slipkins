@@ -12,9 +12,9 @@ import com.google.android.ump.UserMessagingPlatform;
 
 /**
  * Privacy consent (v3.18) through Google's User Messaging Platform. It shows the GDPR message in the EEA, UK and
- * Switzerland, and the US state message where the AdMob account has one switched on; elsewhere it shows nothing.
- * The answer is saved in the standard IAB keys, which AdMob reads itself. MAX and LevelPlay get it from {@link Ads}.
- * The forms are made in AdMob > Privacy & messaging; until then UMP shows nothing and ads load without a form.
+ * Switzerland, and the US state message where the Ad Manager network has one switched on; elsewhere it shows nothing.
+ * The answer is saved in the standard IAB keys, which Google Ad Manager reads itself. MAX and LevelPlay get it from {@link Ads}.
+ * The forms are made in Ad Manager > Privacy & messaging; until then UMP shows nothing and ads load without a form.
  */
 final class Consent {
     private static final String TAG = "SlipkinsConsent";

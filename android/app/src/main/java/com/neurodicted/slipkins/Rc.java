@@ -28,10 +28,10 @@ final class Rc {
         DEFAULTS.put("ads_rewarded_enabled", true);
         DEFAULTS.put("ads_interstitial_enabled", false);
         DEFAULTS.put("ads_banner_enabled", false);
-        // mediation order per format, first to last; networks: max, levelplay, admob
-        DEFAULTS.put("ads_chain_rewarded", "max,levelplay,admob");
-        DEFAULTS.put("ads_chain_interstitial", "max,levelplay,admob");
-        DEFAULTS.put("ads_chain_banner", "max,levelplay,admob");
+        // mediation order per format, first to last; networks: max, levelplay, gam (Google Ad Manager)
+        DEFAULTS.put("ads_chain_rewarded", "max,levelplay,gam");
+        DEFAULTS.put("ads_chain_interstitial", "max,levelplay,gam");
+        DEFAULTS.put("ads_chain_banner", "max,levelplay,gam");
         DEFAULTS.put("ads_disabled_networks", "");
         DEFAULTS.put("ads_timeout_fullscreen_sec", 10L);
         DEFAULTS.put("ads_timeout_banner_sec", 6L);
@@ -50,9 +50,9 @@ final class Rc {
         DEFAULTS.put("rv_coins_amount", 40L);
         DEFAULTS.put("rv_double_win_min_coins", 10L);
         DEFAULTS.put("rv_gift_double_enabled", true);
-        // test devices: advertising IDs for MAX and LevelPlay, AdMob's hashed device IDs for AdMob (comma separated)
+        // test devices: advertising IDs for MAX and LevelPlay, Google's hashed device IDs for Ad Manager (comma separated)
         DEFAULTS.put("ads_test_devices", "");
-        DEFAULTS.put("ads_test_devices_admob", "");
+        DEFAULTS.put("ads_test_devices_gam", "");
         // purchases
         DEFAULTS.put("iap_enabled", true);
         DEFAULTS.put("iap_starter_offer_enabled", true);
