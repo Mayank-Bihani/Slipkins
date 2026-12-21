@@ -102,7 +102,7 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 .whead{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;background:var(--card);box-shadow:0 4px 0 var(--shadow);margin-bottom:12px}
 .wnum{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 22px Fredoka,ui-rounded,sans-serif;flex:none}
 .whead .wn{flex:1;line-height:1.2}.whead .wn b{font-family:Fredoka,ui-rounded,sans-serif;font-size:20px;font-weight:600;display:block}
-.whead .wn span{font-size:14px;color:var(--ink2)}
+.whead .wn span{font-size:14px;color:var(--ink2)}.whead .wn .pill .camt,.whead .wn .pill .camt span{color:inherit;font-size:inherit}
 .wst{display:flex;align-items:center;gap:3px;font:600 17px Fredoka,ui-rounded,sans-serif;flex:none}.wst svg{width:20px;height:20px}
 .world.closed .whead{background:var(--soft);box-shadow:none}
 .wkey{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
@@ -254,7 +254,7 @@ html.store .nostore{display:none}html.norv .pill.ad,html.norv .rvnote{display:no
 /* overlays */
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,30,50,.42);padding:20px;animation:fade .25s ease-out;z-index:20}
 /* Docked panels (v3.18): above or below the part of the board they are about, which stays visible */
-.ov.dock{background:rgba(8,30,50,.14);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}.ov.dock .panel{padding:14px 14px 12px;border-radius:22px;width:min(420px,100%)}.ov.dock h2{font-size:20px;margin:0 0 4px}.ov.dock .panel>p{font-size:14px;margin:0 0 10px}.ov.dock .unl{margin:4px 0}.ov.dock .trow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ov.dock .trow .pill{width:100%;min-height:42px;padding:0 10px;font-size:15px;line-height:1.1}.ov.dock .trow .pill:only-child{grid-column:1/-1}.ov.dock .trow .pill:first-child:nth-last-child(odd){grid-column:1/-1}
+.ov.dock{background:rgba(8,30,50,.14);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}#mapSum{white-space:nowrap}.ov.dock .panel{padding:14px 14px 12px;border-radius:22px;width:min(420px,100%)}.ov.dock h2{font-size:20px;margin:0 0 4px}.ov.dock .panel>p{font-size:14px;margin:0 0 10px}.ov.dock .unl{margin:4px 0}.ov.dock .trow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ov.dock .trow .pill{width:100%;min-height:42px;padding:0 10px;font-size:15px;line-height:1.1}.ov.dock .phome{top:8px;right:8px;width:34px;height:34px}.ov.dock .phome svg{width:19px;height:19px}.ov.dock .phome + h2{padding:0 40px;min-height:34px;display:flex;align-items:center;justify-content:center}.ov.dock.tight .panel{padding:10px 12px 10px}.ov.dock.tight .panel>p{font-size:13px;line-height:1.3;margin:0 0 8px}.ov.dock.tight .trow{gap:6px}.ov.dock.tight .trow .pill{min-height:38px;font-size:14px}.ov.dock.tighter .panel>p{display:none}.ov.dock .trow .pill:only-child{grid-column:1/-1}.ov.dock .trow .pill:first-child:nth-last-child(odd){grid-column:1/-1}
 .panel{position:relative;background:var(--card);border-radius:28px;padding:24px 20px 20px;width:min(370px,100%);max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;text-align:center;box-shadow:0 18px 50px rgba(0,20,40,.35);animation:rise .38s cubic-bezier(.2,1.4,.4,1)}
 .panel h2{margin:0;font-size:32px;font-weight:600;line-height:1.05}
 .panel p{margin:8px 0 12px;color:var(--ink2)}
@@ -875,7 +875,14 @@ addEventListener('popstate', () => {
   if (screen !== 'title') syncHist();
 });
 
-function panel(html) { const p = $('#panel'), o = $('#ov'); o.classList.remove('dock'); o.style.alignItems = ''; p.style.maxHeight = ''; p.innerHTML = html; o.hidden = false; p.scrollTop = 0; syncBanner(); }
+// The Worlds header line stays on one line on narrow phones: shorter wording when the full line does not fit.
+function fitMapSum(solved, tot) {
+  const el = $('#mapSum'), forms = [`${solved} of ${LEVELS.length} solved · ${tot} of ${MAXST} stars`, `${solved}/${LEVELS.length} solved · ${tot}/${MAXST} stars`, `${solved}/${LEVELS.length} levels · ${tot}/${MAXST} ★`];
+  el.textContent = forms[0];
+  const fit = () => { const w = el.parentElement ? el.parentElement.clientWidth : 0; if (!w) return; for (const f of forms) { el.textContent = f; if (el.scrollWidth <= w) return; } };
+  fit(); requestAnimationFrame(fit);
+}
+function panel(html) { const p = $('#panel'), o = $('#ov'); o.classList.remove('dock', 'tight', 'tighter'); o.style.alignItems = ''; p.style.maxHeight = ''; p.innerHTML = html; o.hidden = false; p.scrollTop = 0; syncBanner(); }
 // Moves the open panel above or below the board so the rows it talks about stay in view: the whole board
 // (rows left out), or just the given cells. Picks the side with more room; the panel scrolls if it is still too tall.
 function dockPanel(cells) {
@@ -883,10 +890,14 @@ function dockPanel(cells) {
   const r = cv.getBoundingClientRect(), cs = geo.cs;
   let top = r.top + geo.oy, bot = top + cs * G.H;
   if (cells && cells.length) { const ys = cells.map(c => c[1]); top = r.top + cyp(Math.min(...ys)) - cs * .62; bot = r.top + cyp(Math.max(...ys)) + cs * .62; }
-  o.classList.add('dock');
-  const vh = window.innerHeight, below = vh - bot - 14, above = top - 14, down = below >= above;
+  o.classList.add('dock'); o.classList.remove('tight', 'tighter');
+  const vh = window.innerHeight, pad = 8 + 8, below = vh - bot - 6 - pad, above = top - 6 - pad, down = below >= above, room = Math.max(below, above);
   o.style.alignItems = down ? 'end' : 'start';
-  p.style.maxHeight = Math.max(150, Math.floor(down ? below : above)) + 'px';
+  // size to the content: shrink step by step until every button fits; only scroll if even the smallest form is too tall
+  const need = () => p.scrollHeight;
+  if (need() > room) o.classList.add('tight');
+  if (need() > room) o.classList.add('tighter');
+  p.style.maxHeight = need() > room ? Math.max(150, Math.floor(room)) + 'px' : 'none';
 }
 function closePanel() { $('#ov').hidden = true; syncBanner(); }
 $('#ov').addEventListener('click', e => { if (e.target.id === 'ov' && $('#ov').dataset.soft === '1') closePanel(); const c = e.target.closest('[data-close]'); if (c) { SFX.tap(); closePanel(); } });
@@ -896,7 +907,7 @@ const hardPanel = html => { panel(html); $('#ov').dataset.soft = ''; };
 /* ---------- map ---------- */
 function buildMap() {
   const tot = total(), nx = firstOpen();
-  $('#mapSum').textContent = `${solvedCount()} of ${LEVELS.length} solved · ${tot} of ${MAXST} stars`;
+  fitMapSum(solvedCount(), tot);
   const ready = chestReady(), cp = Math.min(ECON.chestEvery, chestProg());
   $('#chest').innerHTML = `<div class="chest${ready ? ' ready' : ''}">${CHEST(false)}<div class="cw"><b>Star chest</b><span>${ready ? 'Full! Open it for ' + ECON.chest + ' coins.' : `${cp} of ${ECON.chestEvery} stars. Every ${ECON.chestEvery} stars fills a chest.`}</span><div class="prog"><i style="width:${cp / ECON.chestEvery * 100}%"></i></div></div>${ready ? '<button class="pill gold sm" id="openChest">Open</button>' : ''}</div>`;
   $('#worlds').innerHTML = WORLDS.map((W, w) => {
