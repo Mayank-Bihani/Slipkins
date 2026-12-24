@@ -905,7 +905,7 @@ function buildMap() {
   const tot = total(), nx = firstOpen();
   $('#mapSum').textContent = `${solvedCount()} of ${LEVELS.length} solved · ${tot} of ${MAXST} stars`;
   const ready = chestReady(), cp = Math.min(ECON.chestEvery, chestProg());
-  $('#chest').innerHTML = `<div class="chest${ready ? ' ready' : ''}">${CHEST(false)}<div class="cw"><b>Star chest</b><span>${ready ? 'Full! Open it for ' + ECON.chest + ' coins.' : `${cp} of ${ECON.chestEvery} stars. Every ${ECON.chestEvery} stars fills a chest.`}</span><div class="prog"><i style="width:${cp / ECON.chestEvery * 100}%"></i></div></div>${ready ? '<button class="pill gold sm" id="openChest">Open</button>' : ''}</div>`;
+  $('#chest').innerHTML = `<div class="chest${ready ? ' ready' : ''}">${CHEST(false)}<div class="cw"><b>Star chest</b><span>${ready ? 'Full! Open it to get ' + ECON.chest + ' coins.' : `${cp} of ${ECON.chestEvery} stars. Every ${ECON.chestEvery} stars fills a chest.`}</span><div class="prog"><i style="width:${cp / ECON.chestEvery * 100}%"></i></div></div>${ready ? '<button class="pill gold sm" id="openChest">Open</button>' : ''}</div>`;
   $('#worlds').innerHTML = WORLDS.map((W, w) => {
     const open = worldOpen(w), ws = LEVELS.reduce((a, L) => a + (L.w === w ? save.stars[L.id] || 0 : 0), 0);
     const sub = open ? W.blurb : `Collect ${W.need} stars to open. ${W.need - tot} to go.`;
@@ -1483,11 +1483,14 @@ function updateHud() {
   const left = s === 3 ? G.L.par - G.moves : p2 - G.moves, mv = n => n + (n === 1 ? ' move' : ' moves');
   const kin = G.cr.filter(o => o[2] <= 2), home = kin.filter(o => '123'.indexOf(G.g[o[1]][o[0]]) === o[2]).length;
   const stars = `<span class="ms">${[0, 1, 2].map(k => STAR(k < s)).join('')}</span>`;
-  m.innerHTML = `${stars}<b>${s === 3 ? mv(left) + ' left for 3 stars' : s === 2 ? mv(left) + ' left for 2 stars' : '1 star'}</b><span>${kin.length > 1 ? home + ' of ' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`;
-  // keep it on one line on narrow phones: shorter words first, then drop par
-  const room = () => { const w = m.parentElement ? m.parentElement.clientWidth : 0; return w > 0 ? w - 32 : 1e9; };
-  if (m.scrollWidth > room()) m.innerHTML = `${stars}<b>${s === 1 ? '1 star' : mv(left) + ' left'}</b><span>${kin.length > 1 ? home + '/' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`;
-  if (m.scrollWidth > room()) m.innerHTML = `${stars}<b>${s === 1 ? '1 star' : mv(left) + ' left'}</b>${kin.length > 1 ? `<span>${home}/${kin.length} home</span>` : ''}`;
+  const forms = [
+    `${stars}<b>${s === 3 ? mv(left) + ' left for 3 stars' : s === 2 ? mv(left) + ' left for 2 stars' : '1 star'}</b><span>${kin.length > 1 ? home + ' of ' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`,
+    `${stars}<b>${s === 1 ? '1 star' : mv(left) + ' left'}</b><span>${kin.length > 1 ? home + '/' + kin.length + ' home · ' : ''}par ${G.L.par}</span>`,
+    `${stars}<b>${s === 1 ? '1 star' : mv(left) + ' left'}</b>${kin.length > 1 ? `<span>${home}/${kin.length} home</span>` : ''}`];
+  // keep it on one line on narrow phones: shorter words first, then drop par. The game screen may not be
+  // laid out yet (a Daily Glide starts before its screen shows), so fit again on the next frame.
+  const fit = () => { if (!m.isConnected) return; const w = m.parentElement ? m.parentElement.clientWidth : 0; m.innerHTML = forms[0]; if (!w) return; for (const f of forms) { m.innerHTML = f; if (m.scrollWidth <= w - 32) return; } };
+  fit(); requestAnimationFrame(() => { if (G && m.innerHTML.indexOf('Out of moves') < 0 && !m.classList.contains('stuck')) fit(); });
 }
 function markHappy(silent) {
   G.cr.forEach((o, k) => {
