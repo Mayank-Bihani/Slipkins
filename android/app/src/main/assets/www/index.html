@@ -2716,7 +2716,7 @@ function drawScene(t) {
   c.fillStyle = 'rgba(255,255,255,.85)';
   flakes = flakes.filter(f => { f.y += f.v * (reduce ? 0 : 1); f.x += Math.sin(t / 900 + f.w) * .3; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); return f.y < H + 5; });
 }
-$('#tVer').textContent = VERSION;
+$('#tVer').textContent = VERSION; if (STORE) $('#tVer').hidden = true; // Play builds: no version on the home screen (the pause menu still shows it)
 $('#tPriv').addEventListener('click', () => { SFX.tap(); try { NATIVE.showPrivacyOptions(); } catch (e) {} });
 
 window.slipkins = { store: STORE, ads: ADS, fitPills, total, unlocked, worldOpen, get save() { return save; }, get G() { return G; }, genDaily, analysis, interOk, ECON, IAP, setDay: n => { dayOffset = n; }, back: goBack, adDone, notifyResult, showAd, home: () => { closePanel(); G = null; show("title"); },
